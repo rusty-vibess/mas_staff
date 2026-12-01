@@ -25,10 +25,14 @@ RUN mkdir /tmp/libcamera \
     && meson compile -C /tmp/libcamera-build -j 2 \
     && meson install -C /tmp/libcamera-build
 
+COPY scripts/build_encoder.sh /tmp/build_encoder.sh
+RUN bash /tmp/build_encoder.sh
+
 FROM ${ROS_IMAGE}
 LABEL uk.ac.ucl.mas-staff.package="turtlebot3"
 
 COPY --from=camera-build /opt/turtlebot-camera /opt/turtlebot-camera
+COPY --from=camera-build /tmp/encoder-install/ /
 ENV GST_PLUGIN_PATH=/opt/turtlebot-camera/lib/gstreamer-1.0
 
 # relevant ROS TurtleBot packages
@@ -39,10 +43,10 @@ RUN apt-get update \
         ros-jazzy-robot-state-publisher \
         ros-jazzy-ld08-driver \
         iproute2 \
-        gir1.2-gstreamer-1.0 gstreamer1.0-tools \
+        gstreamer1.0-plugins-base gstreamer1.0-tools \
         gstreamer1.0-plugins-bad gstreamer1.0-plugins-good \
         libssl3t64 libudev1 libyaml-0-2 \
-        python3-gst-1.0 ros-jazzy-ffmpeg-image-transport-msgs \
+        ros-jazzy-ffmpeg-image-transport-msgs \
     && echo /opt/turtlebot-camera/lib > /etc/ld.so.conf.d/turtlebot-camera.conf \
     && ldconfig \
     && rm -rf /var/lib/apt/lists/*

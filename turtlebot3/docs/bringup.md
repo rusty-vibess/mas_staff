@@ -18,7 +18,7 @@ Check `.env` before starting the drivers. The current package defaults are:
 # Package versions
 PACKAGE_VERSION=1.2.0
 BOOTSTRAP_VERSION=1.0.2
-BRINGUP_VERSION=1.1.0
+BRINGUP_VERSION=1.2.0
 
 # ROS 2: Runtime config
 ROS_DOMAIN_ID=30

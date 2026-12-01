@@ -53,7 +53,7 @@ Open `turtlebot3/.env` and check the bootstrap settings:
 ```dotenv
 PACKAGE_VERSION=1.2.0
 BOOTSTRAP_VERSION=1.0.2
-BRINGUP_VERSION=1.1.0
+BRINGUP_VERSION=1.2.0
 OPENCR_PORT=/dev/ttyACM0
 OPENCR_MODEL=burger
 ```
