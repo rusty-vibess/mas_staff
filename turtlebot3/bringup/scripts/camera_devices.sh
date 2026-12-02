@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
 
-# Compose expands the device settings from .env and the environment.
+# libcamera reports the media pair for this boot on stderr
+if ! probe=$(LIBCAMERA_LOG_LEVELS=RPI:INFO rpicam-hello --nopreview --timeout 1000 2>&1); then
+  printf 'Camera discovery failed (rpicam-hello): %s\n' "$probe" >&2
+  exit 1
+fi
+
+registration='Registered camera [^[:space:]]+ to Unicam device (/dev/media[0-9]+) and ISP device (/dev/media[0-9]+)([[:space:]]|$)'
+if [[ ! $probe =~ $registration ]]; then
+  printf 'Camera discovery failed: rpicam-hello did not report a Unicam and ISP media pair.\n' >&2
+  exit 1
+fi
+
 devices=(
   '${CAMERA_DEVICE:-/dev/video0}'
-  '${CAMERA_UNICAM_MEDIA_DEVICE:-/dev/media1}'
-  '${CAMERA_ISP_MEDIA_DEVICE:-/dev/media2}'
+  "${BASH_REMATCH[1]}"
+  "${BASH_REMATCH[2]}"
   /dev/dma_heap
 )
 

@@ -32,8 +32,6 @@ OPENCR_MODEL=burger
 # Camera defaults assume the Raspberry Pi 4 and IMX219 used at the time of writing.
 USE_CAMERA=false
 CAMERA_DEVICE=/dev/video0
-CAMERA_UNICAM_MEDIA_DEVICE=/dev/media1
-CAMERA_ISP_MEDIA_DEVICE=/dev/media2
 CAMERA_RESOLUTION=1080x720
 CAMERA_FPS=24
 CAMERA_BITRATE_BPS=5000000
@@ -51,7 +49,7 @@ The important relationships are:
 - **`ROBOT_NAME`** is the *full* robot namespace, defaulting to `tb_NO_NAME`. Give each robot a unique name. Use letters, digits and underscores, with a letter/underscore first; do not include a leading `/`.
 - **`OPENCR_MODEL` / `OPENCR_PORT`** must agree with the physical platform and USB serial device.
 - **`LDS_MODEL` / `LDS_DEVICE`** select the LiDAR model and USB serial device.
-- **`USE_CAMERA`** enables camera bringup. **`CAMERA_DEVICE`** maps the capture device. Set **`CAMERA_UNICAM_MEDIA_DEVICE`** and **`CAMERA_ISP_MEDIA_DEVICE`** to the paths in the `Registered camera` line from `rpicam-hello --nopreview --timeout 1000` if your Pi uses different media device numbers.
+- **`USE_CAMERA`** enables camera bringup. **`CAMERA_DEVICE`** maps the capture device. On startup, `rpicam-hello` identifies the Unicam and ISP media devices on the Pi.
   Bringup discovers the IMX219 sensor, ISP video nodes and encoder by their kernel names.
 - **`CAMERA_RESOLUTION`** and **`CAMERA_FPS`** set the capture mode. The default is 1080×720 at 24 fps.
 - **`CAMERA_BITRATE_BPS`** sets the encoder's target average bitrate in bits per second.

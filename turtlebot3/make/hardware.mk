@@ -11,12 +11,14 @@ use-opencr = $(call check-hardware-flag,USE_OPENCR,$(1))$(if $(filter false,$(1)
 use-camera = $(call check-hardware-flag,USE_CAMERA,$(1))$(if $(filter true,$(1)),true,false)
 
 compose-settings = $(shell $(COMPOSE) config --environment)
-hardware-selection = \
-	$(if $(filter true,$(call use-opencr,$(call hardware-setting,USE_OPENCR,$(1)))),-f bringup/compose/opencr.yaml) \
-	$(if $(filter true,$(call use-camera,$(call hardware-setting,USE_CAMERA,$(1)))),-f <(bash bringup/scripts/camera_devices.sh))
+# collect the overlay first so a failed probe stops bringup
+camera-compose = camera_config=$$(bash bringup/scripts/camera_devices.sh) && $(COMPOSE) -f <(printf '%s\n' "$$camera_config")
+hardware-compose = \
+	$(if $(filter true,$(call use-camera,$(call hardware-setting,USE_CAMERA,$(1)))),$(camera-compose),$(COMPOSE)) \
+	$(if $(filter true,$(call use-opencr,$(call hardware-setting,USE_OPENCR,$(1)))),-f bringup/compose/opencr.yaml)
 
 # read Compose settings when a bringup recipe needs them
-COMPOSE_WITH_HARDWARE = $(COMPOSE) $(strip $(call hardware-selection,$(compose-settings)))
+COMPOSE_WITH_HARDWARE = $(strip $(call hardware-compose,$(compose-settings)))
 
 # Pass the camera device list to Compose while keeping stdin available for interactive shells.
 tb-humble tb-jazzy shell-humble shell-jazzy: SHELL := /bin/bash
