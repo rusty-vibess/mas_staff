@@ -33,7 +33,7 @@ Run these **from the `turtlebot3/` directory on the robot**:
 | `make` | Show the available commands. |
 | `make bootstrap` | Install host dependencies and flash OpenCR using the selected bootstrap baseline. |
 | `make check` | Check package constraints, the OpenCR flash record and Docker tooling. |
-| `make build` | Prepare the Jazzy and Humble images locally or from the file exchange. |
+| `make build` | Prepare the Jazzy and Humble images from a versioned local image, GitHub Releases, Rustlabs or a local build. |
 | `make export-image DISTRO=jazzy` | Export the local Jazzy image as a `.tar.gz`. Use `DISTRO=humble` for Humble. |
 | `make tb-jazzy` | Build and run the Jazzy robot drivers. |
 | `make tb-humble` | Build and run the Humble robot drivers. |
@@ -65,11 +65,13 @@ The bootstrap scripts read `.env` when present, with terminal overrides taking p
 
 ### Prebuilt images
 
-In `bringup/etc/bringup-v<BRINGUP_VERSION>.conf`, set `REMOTE_FILE_EXCHANGE_FILE_ID` for each distro you publish. `REMOTE_FILE_EXCHANGE_DOWNLOAD_API_URI` is the download endpoint through `/files/download`. The downloader appends the selected file ID to request `https://sfe.rustlabs.co/api/files/download/<file-id>`.
+On a cache miss, the builder downloads the matching ARM64 image archive from the public `turtlebot3-v<PACKAGE_VERSION>` GitHub Release and verifies its image tag and architecture. Publishing that release triggers GitHub Actions to build and attach both images.
 
-On deployed robots, set `REMOTE_FILE_EXCHANGE_API_KEY` in `.env`. The downloader sends it in the `apikey` header. The distributed `.env` ships with a blank key.
+For the Rustlabs fallback, in `bringup/etc/bringup-v<BRINGUP_VERSION>.conf`, set `REMOTE_FILE_EXCHANGE_FILE_ID` for each distro you publish. `REMOTE_FILE_EXCHANGE_DOWNLOAD_API_URI` is the download endpoint through `/files/download`. The downloader appends the selected file ID to request `https://sfe.rustlabs.co/api/files/download/<file-id>`.
 
-A missing bringup config or blank file ID uses a local build. Missing archives, rejected credentials and failed downloads also fall back to a local build.
+To enable the Rustlabs fallback, set `REMOTE_FILE_EXCHANGE_API_KEY` in `.env`. The downloader sends it in the `apikey` header. The distributed `.env` ships with a blank key.
+
+If neither download supplies the image, the robot builds it locally.
 
 On a host with a built `linux/arm64` image, run `make export-image DISTRO=jazzy` or `make export-image DISTRO=humble`. Upload the archive printed by the command from `../tmp/image-exports/`. The package version, distro and platform in its filename must match the robot requesting it.
 

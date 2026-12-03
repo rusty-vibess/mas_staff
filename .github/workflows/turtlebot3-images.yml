@@ -1,0 +1,50 @@
+name: Build TurtleBot3 release images
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    if: startsWith(github.event.release.tag_name, 'turtlebot3-v')
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [jazzy, humble]
+    defaults:
+      run:
+        working-directory: turtlebot3
+    env:
+      DISTRO: ${{ matrix.distro }}
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check package version
+        id: package
+        run: |
+          source .env
+          if [[ "$RELEASE_TAG" == "turtlebot3-v$PACKAGE_VERSION" ]]; then
+            echo "matches=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and export image
+        if: steps.package.outputs.matches == 'true'
+        run: |
+          docker compose --env-file .env -f bringup/docker-compose.yaml build "tb-ros-$DISTRO"
+          make export-image DISTRO="$DISTRO"
+          image_id=$(docker image inspect --format '{{.Id}}' "turtlebot-tb-$DISTRO:latest")
+          echo "Docker image ID ($DISTRO) $image_id"
+          echo "$DISTRO Docker image ID: \`$image_id\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach archive to release
+        if: steps.package.outputs.matches == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            "../tmp/image-exports/turtlebot-tb-$DISTRO-v${RELEASE_TAG#turtlebot3-v}-linux-arm64.tar.gz" \
+            --repo "$GITHUB_REPOSITORY"

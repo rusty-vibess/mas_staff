@@ -84,17 +84,31 @@ receive_download() (
   return 1
 )
 
+load_archive() {
+  docker image load --platform linux/arm64 --input "$work_dir/$archive" &&
+    is_pi_image "$exchange_image" && docker image tag "$exchange_image" "$image"
+}
+
+fetch_github_image() (
+  work_dir="$(mktemp -d /tmp/turtlebot-image.XXXXXX)" || return 1
+  trap 'rm -rf -- "$work_dir"' EXIT
+  url="https://github.com/rusty-vibess/mas_staff/releases/download/turtlebot3-v$PACKAGE_VERSION/$archive"
+  printf 'Downloading %s from GitHub Releases.\n' "$archive"
+  curl --disable --proto '=https' --proto-redir '=https' --location --fail --show-error \
+    --connect-timeout 10 --speed-limit 1024 --speed-time 30 --output "$work_dir/$archive" "$url" &&
+    load_archive
+)
+
 fetch_image() (
   if [[ ! "$REMOTE_FILE_EXCHANGE_FILE_ID" =~ ^[a-zA-Z0-9_-]+$ ]]; then
     printf 'Set a valid REMOTE_FILE_EXCHANGE_FILE_ID in %s.\n' "$bringup_config" >&2
     return 1
   fi
 
-  if is_pi_image "$exchange_image" && docker image tag "$exchange_image" "$image"; then
-    printf 'Using local image %s\n' "$exchange_image"
-    return 0
+  if [[ "$REMOTE_FILE_EXCHANGE_DOWNLOAD_API_URI" != https://sfe.rustlabs.co/* ]]; then
+    printf 'Invalid Rustlabs download endpoint.\n' >&2
+    return 1
   fi
-
   key="${REMOTE_FILE_EXCHANGE_API_KEY:-}"
   if [[ -z "$key" || "$key" == *$'\r'* || "$key" == *$'\n'* ]]; then
     printf 'Set a valid REMOTE_FILE_EXCHANGE_API_KEY in .env to download images.\n' >&2
@@ -107,8 +121,8 @@ fetch_image() (
     --silent --include --suppress-connect-headers --connect-timeout 10 --speed-limit 1024 --speed-time 30 \
     --header @- --url "${REMOTE_FILE_EXCHANGE_DOWNLOAD_API_URI%/}/$REMOTE_FILE_EXCHANGE_FILE_ID" |
     receive_download; then
-    if docker image load --platform linux/arm64 --input "$work_dir/$archive" &&
-      is_pi_image "$exchange_image" && docker image tag "$exchange_image" "$image"; then
+    if load_archive; then
+      printf 'Loaded %s from Rustlabs.\n' "$archive"
       return 0
     fi
     printf 'Downloaded archive did not load the expected image %s.\n' "$exchange_image" >&2
@@ -134,6 +148,15 @@ if [[ "${PACKAGE_VERSION:-}" =~ $version_pattern ]]; then
     exit
   fi
 
+  if is_pi_image "$exchange_image" && docker image tag "$exchange_image" "$image"; then
+    printf 'Using local image %s\n' "$exchange_image"
+    exit 0
+  fi
+  if fetch_github_image; then
+    printf 'Loaded %s from GitHub Releases.\n' "$archive"
+    exit 0
+  fi
+  printf 'GitHub release image unavailable.\n' >&2
   REMOTE_FILE_EXCHANGE_DOWNLOAD_API_URI=
   REMOTE_FILE_EXCHANGE_FILE_ID=
   bringup_config="bringup/etc/bringup-v${BRINGUP_VERSION:-}.conf"
@@ -142,13 +165,13 @@ if [[ "${PACKAGE_VERSION:-}" =~ $version_pattern ]]; then
   fi
   if [[ -n "$REMOTE_FILE_EXCHANGE_DOWNLOAD_API_URI" && -n "$REMOTE_FILE_EXCHANGE_FILE_ID" ]]; then
     if fetch_image; then exit 0; fi
-    printf 'Building %s locally.\n' "$service"
   fi
 elif [[ "${2:-}" == --export ]]; then
   printf 'Set a valid PACKAGE_VERSION in .env to export images.\n' >&2
   exit 1
 fi
 
+printf 'Building %s locally.\n' "$service"
 docker compose --env-file .env -f bringup/docker-compose.yaml build "$service"
 # avoid image bloat by pruning via container LABEL
 docker image prune --force --filter 'label=uk.ac.ucl.mas-staff.package=turtlebot3'
