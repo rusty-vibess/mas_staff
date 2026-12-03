@@ -1,40 +1,88 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-
-root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
-work_dir="$(mktemp -d)"
-trap 'rm -rf -- "$work_dir"' EXIT
-mkdir -p "$work_dir/bin" "$work_dir/download"
-awk '/^        run: \|/{found=1; next} found {sub(/^          /, ""); print}' \
-  "$root/.github/workflows/package-latest.yml" > "$work_dir/workflow.sh"
-cat > "$work_dir/bin/gh" <<'EOF'
+root=$(cd "$(dirname "$0")/../.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+mkdir -p bin turtlebot3 tmp/image-exports runner
+export PATH="$work/bin:$PATH" GH_REPO=owner/repo RELEASE_TAG=turtlebot3-v1.3.0 RUNNER_TEMP="$work/runner"
+export GITHUB_OUTPUT="$work/output" LOG="$work/log" INVENTORY="$work/releases" BLOB="$work/blob"
+printf 'PACKAGE_VERSION=1.3.0\nBRINGUP_VERSION=1.2.0\n' > turtlebot3/.env
+printf 'existing image bytes' > "$BLOB"
+digest="sha256:$(sha256sum "$BLOB" | cut -d' ' -f1)"
+cat > bin/gh <<'MOCK'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >> "$TEST_LOG"
+set -eu
+echo "$*" >> "$LOG"
 case "$1 $2" in
-  'release list') printf 'turtlebot3-v1.1.0\nturtlebot3-v1.2.0\nturtlebot3-extra-v9.0.0\nother-v3.0.0\n' ;;
-  'release download') touch "$RUNNER_TEMP/$RELEASE_TAG.tar.gz" ;;
-  'release view') [[ "${MOCK_CREATE:-0}" != 1 ]] ;;
-  'api repos/'*) printf 'abc123\n' ;;
+  'api --paginate') [[ "${FAIL_LOOKUP:-0}" == 0 ]] && cat "$INVENTORY" ;;
+  'release download')
+    [[ "${FAIL_COPY:-0}" == 0 ]] || exit 1
+    cp "$BLOB" "$7/$5" ;;
+  'api -H') echo BRINGUP_VERSION=1.2.0 ;;
+  'api repos/'*) echo commit ;;
+  'release upload') test -s "$4" ;;
 esac
-EOF
-chmod +x "$work_dir/bin/gh"
-export PATH="$work_dir/bin:$PATH" TEST_LOG="$work_dir/log"
-export RUNNER_TEMP="$work_dir/download" GH_REPO=owner/repo
+MOCK
+cat > bin/make <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+echo "$*" >> "$LOG"
+case "$1" in
+  pkg) mkdir -p tmp/pkg-exports; echo package > "tmp/pkg-exports/$RELEASE_TAG.tar.gz" ;;
+  export-image) echo built > "../tmp/image-exports/turtlebot3-bringup-$DISTRO-docker-image-v1.2.0-arm64.tar.gz" ;;
+esac
+MOCK
+printf '#!/bin/bash\necho "$*" >> "$LOG"\n' > bin/docker
+chmod +x bin/*
+release() { bash "$root/scripts/package_release.sh" "$1"; }
+record() {
+  local tag=$1 prerelease=$2
+  shift 2
+  jq -n --arg tag "$tag" --argjson pre "$prerelease" --arg digest "$digest" \
+    '{tag_name:$tag, draft:false, prerelease:$pre, assets:($ARGS.positional | map({name:.,state:"uploaded",size:20,digest:$digest}))}' --args "$@"
+}
+jazzy=turtlebot3-bringup-jazzy-docker-image-v1.2.0-arm64.tar.gz
+humble=turtlebot3-bringup-humble-docker-image-v1.2.0-arm64.tar.gz
+package="$RELEASE_TAG.tar.gz"
+record "$RELEASE_TAG" false | jq -s . > "$INVENTORY"
+release package
+grep -Fxq "release upload $RELEASE_TAG tmp/pkg-exports/$package" "$LOG"
+if RELEASE_TAG=turtlebot3-v1.4.0 release package; then exit 1; fi
+for DISTRO in jazzy humble; do
+  export DISTRO
+  release image
+  grep -Fq "build tb-ros-$DISTRO" "$LOG"
+done
 
-RELEASE_TAG=turtlebot3-v1.2.0 bash "$work_dir/workflow.sh"
-grep -q 'release upload turtlebot3-latest .*turtlebot3-latest.tar.gz --clobber' "$TEST_LOG"
-grep -q 'git/refs/tags/turtlebot3-latest' "$TEST_LOG"
+{ record "$RELEASE_TAG" false "$package"; record turtlebot3-v1.2.0 false "$jazzy" "$humble"; } | jq -s . > "$INVENTORY"
+: > "$LOG"
+for DISTRO in jazzy humble; do
+  release image
+  cmp "$BLOB" "$RUNNER_TEMP/turtlebot3-bringup-$DISTRO-docker-image-v1.2.0-arm64.tar.gz"
+done
+if grep -Fq ' build ' "$LOG"; then exit 1; fi
+if FAIL_LOOKUP=1 release image || FAIL_COPY=1 release image; then exit 1; fi
+printf altered >> "$BLOB"
+if release image; then exit 1; fi
+if release latest; then exit 1; fi
+if grep -Fq 'git/refs/tags/' "$LOG"; then exit 1; fi
 
-: > "$TEST_LOG"
-MOCK_CREATE=1 RELEASE_TAG=other-v3.0.0 bash "$work_dir/workflow.sh"
-grep -q 'release create other-latest --target abc123' "$TEST_LOG"
-grep -q 'release upload other-latest .*other-latest.tar.gz --clobber' "$TEST_LOG"
-grep -q 'git/refs/tags/other-latest' "$TEST_LOG"
-
-: > "$TEST_LOG"
-RELEASE_TAG=turtlebot3-v1.1.0 bash "$work_dir/workflow.sh"
-if grep -q 'release upload\|git/refs/tags/' "$TEST_LOG"; then
-  printf 'An older release unexpectedly updated the latest alias\n' >&2
-  exit 1
-fi
-printf 'Package latest release checks passed.\n'
+complete() { record "$RELEASE_TAG" "$1" "$package" "$jazzy" "$humble"; }
+complete true | jq -s . > "$INVENTORY"
+: > "$LOG"
+release package
+release image
+release latest
+if grep -Eq 'release (upload|create)| build ' "$LOG"; then exit 1; fi
+# a newer incomplete release cannot block the completed stable one
+{ complete false; record turtlebot3-v2.0.0 false turtlebot3-v2.0.0.tar.gz "$jazzy"; } | jq -s . > "$INVENTORY"
+release latest
+grep -Fq 'git/refs/tags/turtlebot3-latest' "$LOG"
+: > "$LOG"
+{ complete false; record turtlebot3-v2.0.0 false turtlebot3-v2.0.0.tar.gz "$jazzy" "$humble"; } | jq -s . > "$INVENTORY"
+release latest
+if grep -Fq 'git/refs/tags/' "$LOG"; then exit 1; fi
+record other-v3.0.0 false other-v3.0.0.tar.gz | jq -s . > "$INVENTORY"
+RELEASE_TAG=other-v3.0.0 release latest
+grep -Fq 'git/refs/tags/other-latest' "$LOG"

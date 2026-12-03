@@ -32,14 +32,14 @@ x-tb-ros: &tb-ros
 services:
   tb-ros-jazzy:
     <<: *tb-ros
-    image: turtlebot-tb-jazzy
+    image: turtlebot3-bringup-jazzy
     build:
       context: .
       dockerfile: docker/Dockerfile.tb-jazzy
 
   tb-ros-humble:
     <<: *tb-ros
-    image: turtlebot-tb-humble
+    image: turtlebot3-bringup-humble
     build:
       context: .
       dockerfile: docker/Dockerfile.tb-humble

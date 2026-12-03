@@ -1,5 +1,10 @@
 # Changelog
 
+## `turtlebot3 v1.3.0`
+
+- Ship bringup 1.3.0 with H.264 camera streaming and bootstrap 1.0.2.
+- Publish the package and versioned ARM64 images together. Robots download images from GitHub or build locally.
+
 ## `turtlebot3 v1.1.1`
 
 - Export portable archives without platform-specific metadata.
