@@ -33,7 +33,7 @@ Run these **from the `turtlebot3/` directory on the robot**:
 | `make` | Show the available commands. |
 | `make bootstrap` | Install host dependencies and flash OpenCR using the selected bootstrap baseline. |
 | `make check` | Check package constraints, the OpenCR flash record and Docker tooling. |
-| `make build` | Prepare the Jazzy and Humble images from a versioned local image, GitHub Releases, Rustlabs or a local build. |
+| `make build` | Prepare the Jazzy and Humble images from a versioned local image, GitHub Releases or a local build. |
 | `make export-image DISTRO=jazzy` | Export the local Jazzy image as a `.tar.gz`. Use `DISTRO=humble` for Humble. |
 | `make tb-jazzy` | Build and run the Jazzy robot drivers. |
 | `make tb-humble` | Build and run the Humble robot drivers. |
@@ -53,7 +53,7 @@ The package root `.env` contains the robot settings. Check it before running any
 | --- | --- |
 | `PACKAGE_VERSION` | Package version identifier. |
 | `BOOTSTRAP_VERSION` | Independently versioned host dependency/firmware baseline. |
-| `BRINGUP_VERSION` | Selects the versioned bringup configuration. |
+| `BRINGUP_VERSION` | Selects the bringup Docker image version. |
 | `OPENCR_MODEL`, `OPENCR_PORT` | Burger/Waffle firmware selection and OpenCR serial device. |
 | `ROS_DOMAIN_ID` | ROS 2 domain; must agree with the remote. |
 | `ROBOT_NAME` | ROS namespace, defaulting to `tb_NO_NAME` (without a leading `/`); give each robot a unique name. |
@@ -65,15 +65,9 @@ The bootstrap scripts read `.env` when present, with terminal overrides taking p
 
 ### Prebuilt images
 
-On a cache miss, the builder downloads the matching ARM64 image archive from the public `turtlebot3-v<PACKAGE_VERSION>` GitHub Release and verifies its image tag and architecture. Publishing that release triggers GitHub Actions to build and attach both images.
+The robot looks for a local `turtlebot3-bringup-<distro>:<BRINGUP_VERSION>-arm64` image. On a cache miss it fetches `turtlebot3-bringup-<distro>-docker-image-v<BRINGUP_VERSION>-arm64.tar.gz` from the public `turtlebot3-v<PACKAGE_VERSION>` release. If the download or image verification fails, it builds locally. No credentials are required.
 
-For the Rustlabs fallback, in `bringup/etc/bringup-v<BRINGUP_VERSION>.conf`, set `REMOTE_FILE_EXCHANGE_FILE_ID` for each distro you publish. `REMOTE_FILE_EXCHANGE_DOWNLOAD_API_URI` is the download endpoint through `/files/download`. The downloader appends the selected file ID to request `https://sfe.rustlabs.co/api/files/download/<file-id>`.
-
-To enable the Rustlabs fallback, set `REMOTE_FILE_EXCHANGE_API_KEY` in `.env`. The downloader sends it in the `apikey` header. The distributed `.env` ships with a blank key.
-
-If neither download supplies the image, the robot builds it locally.
-
-On a host with a built `linux/arm64` image, run `make export-image DISTRO=jazzy` or `make export-image DISTRO=humble`. Upload the archive printed by the command from `../tmp/image-exports/`. The package version, distro and platform in its filename must match the robot requesting it.
+Use `make export-image DISTRO=jazzy` or `DISTRO=humble` to export a local ARM64 image into `../tmp/image-exports/`.
 
 ## What runs on the robot?
 

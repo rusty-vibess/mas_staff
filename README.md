@@ -32,9 +32,9 @@ This gives every robot a known package version and avoids deploying whatever hap
 
 To create a package archive locally, run `make pkg MODULE=turtlebot3` from the repository root. `MODULE` names a top-level package directory whose `.env` defines `PACKAGE_VERSION`. The archive is written to `tmp/pkg-exports/`. For TurtleBot commands, enter the extracted `turtlebot3/` directory and run `make` to see the available targets.
 
-Leave `REMOTE_FILE_EXCHANGE_API_KEY` blank in the package’s `.env`. Export rejects an archive that contains a populated key.
+To release TurtleBot3, merge the changes into main and publish a GitHub Release tagged `turtlebot3-v<PACKAGE_VERSION>` at that commit. Actions creates the package archive and attaches Jazzy and Humble ARM64 archives. Bump `BRINGUP_VERSION` for new image contents. A package that retains that version reuses the published image bytes.
 
-Each package has a stable latest archive URL: `releases/download/<package>-latest/<package>-latest.tar.gz`. Publishing a release tagged `<package>-v<version>` with an asset named `<package>-v<version>.tar.gz` updates its latest archive automatically.
+The stable download URL is `releases/download/turtlebot3-latest/turtlebot3-latest.tar.gz`. Its release page links to the newest stable package with all three assets. Prereleases also receive the three assets.
 
 For example, to download and extract the latest TurtleBot3 package directly onto the robot, connect to it over SSH and run:
 
