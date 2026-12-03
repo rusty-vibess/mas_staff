@@ -62,9 +62,8 @@ log "Installing Docker Engine, Compose, Buildx and Vim"
 sudo apt-get update
 sudo apt-get install -y -- "${DOCKER_PACKAGES[@]}"
 
-if [[ -d /run/systemd/system ]]; then
-  sudo systemctl enable --now docker
-fi
+log "Configuring Docker build-cache garbage collection (2 GB)"
+sudo python3 "$BOOTSTRAP_DIR/scripts/configure_docker_gc.py"
 sudo groupadd -f docker
 sudo usermod -aG docker "$(id -un)"
 
