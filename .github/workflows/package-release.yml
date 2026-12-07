@@ -1,0 +1,51 @@
+name: Publish package assets
+
+on:
+  release:
+    types: [published, released]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: package-releases
+  queue: max
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  RELEASE_TAG: ${{ github.event.release.tag_name }}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      module: ${{ steps.prepare.outputs.module }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: prepare
+        run: bash scripts/package_release.sh package
+
+  image:
+    needs: package
+    if: needs.package.outputs.module == 'turtlebot3'
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [jazzy, humble]
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash scripts/package_release.sh image
+        env:
+          DISTRO: ${{ matrix.distro }}
+
+  latest:
+    needs: [package, image]
+    if: >-
+      ${{ !cancelled() && needs.package.result == 'success' && needs.package.outputs.module != '' &&
+      (needs.image.result == 'success' || needs.image.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: bash scripts/package_release.sh latest
