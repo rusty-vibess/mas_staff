@@ -87,7 +87,7 @@ The setup script:
 1. Checks the OS release, architecture, selected model and bootstrap snapshot.
 2. Enables the `armhf` architecture and installs the recorded host prerequisites.
 3. Removes conflicting Docker packages if present, then configures Docker's official Debian repository.
-4. Installs Docker Engine, Compose and Buildx, enables Docker and adds the current user to the `docker` group.
+4. Installs Docker Engine, Compose and Buildx, configures build-cache garbage collection, enables Docker and adds the current user to the `docker` group.
 5. Downloads the recorded ROS 2 OpenCR firmware, checks its SHA-256 and flashes the selected board.
 6. Saves the flashed firmware commit/checksum to `/var/lib/turtlebot3/opencr-flash.conf` for later checking.
 
@@ -98,6 +98,18 @@ The setup script:
 - The target stays Raspberry Pi OS Trixie on `arm64`. The OpenCR firmware is fixed by its commit and SHA-256 checksum.
 
 Once the script finishes, **log out and back in** so your new Docker group membership takes effect.
+
+### Verify the build-cache policy
+
+On the Pi, run this as the same user who runs Compose:
+
+```bash
+docker buildx inspect
+```
+
+Look for `Driver: docker` and a GC rule with `All: true` and a maximum used space of 2 GB.
+Bootstrap sets that target in `/etc/docker/daemon.json`. Docker periodically reclaims unused
+build cache above the target. An active build can still use more space and fill the disk.
 
 ### If the OpenCR flash fails
 
