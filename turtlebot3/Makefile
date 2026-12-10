@@ -13,7 +13,7 @@ discovery-address = $(call discovery-value,DISCOVERY_SERVER_HOST,$(1)):$(call di
 humble-run = $(call hardware-compose,$(1)) run --rm --pull never \
 	$(if $(filter true,$(call hardware-setting,USE_DISCOVERY_SERVER,$(1))),\
 		-e 'ROS_DISCOVERY_SERVER=$(subst ','"'"',$(call discovery-address,$(1)))' \
-		$(if $(filter true,$(call hardware-setting,ROS_SUPER_CLIENT,$(1))),-e ROS_SUPER_CLIENT=TRUE))
+		-e ROS_SUPER_CLIENT=TRUE)
 
 .PHONY: mast-head help bootstrap build export-image export check tb-humble tb-jazzy shell-humble shell-jazzy
 
