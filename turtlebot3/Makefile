@@ -8,6 +8,13 @@ DISPLAY_GOALS := $(if $(MAKECMDGOALS),$(MAKECMDGOALS),help)
 
 include make/hardware.mk
 
+discovery-value = $(or $(strip $(call hardware-setting,$(1),$(2))),$(error Set $(1) when USE_DISCOVERY_SERVER=true))
+discovery-address = $(call discovery-value,DISCOVERY_SERVER_HOST,$(1)):$(call discovery-value,DISCOVERY_SERVER_PORT,$(1))
+humble-run = $(call hardware-compose,$(1)) run --rm --pull never \
+	$(if $(filter true,$(call hardware-setting,USE_DISCOVERY_SERVER,$(1))),\
+		-e 'ROS_DISCOVERY_SERVER=$(subst ','"'"',$(call discovery-address,$(1)))' \
+		$(if $(filter true,$(call hardware-setting,ROS_SUPER_CLIENT,$(1))),-e ROS_SUPER_CLIENT=TRUE))
+
 .PHONY: mast-head help bootstrap build export-image export check tb-humble tb-jazzy shell-humble shell-jazzy
 
 mast-head:
@@ -42,7 +49,7 @@ check: mast-head ## Check installed dependency versions.
 ##@ Robot bringup
 tb-humble: mast-head ## Run the Humble robot drivers.
 	@bash bringup/scripts/build_image.sh tb-ros-humble
-	@$(COMPOSE_WITH_HARDWARE) run --rm --pull never --name turtlebot-tb tb-ros-humble
+	@$(call humble-run,$(compose-settings)) --name turtlebot-tb tb-ros-humble
 
 tb-jazzy: mast-head ## Run the Jazzy robot drivers.
 	@bash bringup/scripts/build_image.sh tb-ros-jazzy
@@ -54,7 +61,7 @@ shell-humble: mast-head ## Open a shell in the Humble robot container.
 		docker exec -it "$$container" bash; \
 	else \
 		bash bringup/scripts/build_image.sh tb-ros-humble && \
-		$(COMPOSE_WITH_HARDWARE) run --rm --pull never tb-ros-humble bash; \
+		$(call humble-run,$(compose-settings)) tb-ros-humble bash; \
 	fi
 
 shell-jazzy: mast-head ## Open a shell in the Jazzy robot container.
