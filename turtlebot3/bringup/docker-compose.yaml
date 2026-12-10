@@ -7,7 +7,7 @@ x-tb-ros: &tb-ros
   ipc: host
   stop_signal: SIGINT
   stop_grace_period: 15s
-  environment:
+  environment: &tb-ros-env
     # .env file arg mapping; maps args from Pi OS into container
     ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-30}
     ROBOT_NAME: ${ROBOT_NAME:?set ROBOT_NAME in .env}
@@ -39,6 +39,10 @@ services:
 
   tb-ros-humble:
     <<: *tb-ros
+    environment:
+      <<: *tb-ros-env
+      ROS_DISCOVERY_SERVER: "192.168.0.172:11811"
+      ROS_SUPER_CLIENT: "TRUE"
     image: turtlebot3-bringup-humble
     build:
       context: .
