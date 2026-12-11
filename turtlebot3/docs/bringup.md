@@ -18,10 +18,11 @@ Check `.env` before starting the drivers. The current package defaults are:
 # Package versions
 PACKAGE_VERSION=1.3.0
 BOOTSTRAP_VERSION=1.0.2
-BRINGUP_VERSION=1.3.0
+BRINGUP_VERSION=1.4.0
 
 # ROS 2: Runtime config
 ROS_DOMAIN_ID=30
+RMW_IMPLEMENTATION=rmw_zenoh_cpp
 ROBOT_NAME=tb_NO_NAME
 
 # TurtleBot: Hardware and device config
@@ -46,6 +47,7 @@ The important relationships are:
 
 - **`BRINGUP_VERSION`** identifies the bringup image bundled with the package.
 - **`ROS_DOMAIN_ID`** must match the controllers ROS 2 domain. Robots meant to communicate in the same ROS graph should use the same domain.
+- **`RMW_IMPLEMENTATION`** selects the middleware for this robot. The experiment branch sets `rmw_zenoh_cpp` in `.env`. Set it to `rmw_fastrtps_cpp` for a Fast DDS comparison. Use the same setting on the workstation.
 - **`ROBOT_NAME`** is the *full* robot namespace, defaulting to `tb_NO_NAME`. Give each robot a unique name. Use letters, digits and underscores, with a letter/underscore first; do not include a leading `/`.
 - **`OPENCR_MODEL` / `OPENCR_PORT`** must agree with the physical platform and USB serial device.
 - **`LDS_MODEL` / `LDS_DEVICE`** select the LiDAR model and USB serial device.
@@ -85,6 +87,17 @@ Leave this terminal running during the lab. To stop bringup, press **Ctrl-C**; t
 
 To open a shell in the matching robot container, use `make shell-jazzy` for Jazzy or `make shell-humble` for Humble. If the service is already running, the command opens a shell in that container. Otherwise, it builds the image if needed and starts a temporary container with a shell; this does not start the drivers. Exit the shell with `exit`.
 
+### Switch middleware
+
+Stop bringup with **Ctrl-C**. In `.env`, set `RMW_IMPLEMENTATION=rmw_zenoh_cpp` for Zenoh or `RMW_IMPLEMENTATION=rmw_fastrtps_cpp` for Fast DDS. Restart with the same `make tb-jazzy` or `make tb-humble` command.
+
+Fast DDS starts the drivers immediately. Zenoh starts one router on the Pi and waits up to 15 seconds for readiness before starting the drivers. If the router exits, bringup stops. The Pi and workstation use the same 16 KiB router profile with one normal-data batch, a 100 µs drop wait and a 15 ms fragment deadline. ROS nodes use their standard session settings.
+
+To verify a switch, run both checks while bringup is running, before and after the restart.
+
+- On the Pi, `docker inspect --format '{{.Image}}' turtlebot-tb` should show the same image ID both times.
+- In the running container (`make shell-jazzy` or `make shell-humble`), `python3 -c 'from rclpy.utilities import get_rmw_implementation_identifier as rmw; print(rmw())'` should print the RMW selected for that run.
+
 ### How Docker is configured
 
 A Docker **image** contains the software needed to run the drivers; a **container** is a running instance of that image. The Make command builds the selected image and starts its container.
@@ -95,25 +108,39 @@ The [Jazzy Dockerfile](../bringup/docker/Dockerfile.tb-jazzy) and [Humble Docker
 
 ## 3. Check ROS from the remote
 
-On the **remote**, source its ROS 2 environment and select the same domain as the robot. For a Jazzy remote, for example:
+On the **remote**, use the robot's ROS distribution, middleware and domain in every ROS terminal. For a remote running ROS in Docker, use shells in the same ROS container. This example selects Humble and Zenoh on domain 30.
 
 ```bash
-source /opt/ros/jazzy/setup.bash
+source /opt/ros/humble/setup.bash
 export ROS_DOMAIN_ID=30
+export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+```
 
+When switching middleware on the remote, run `ros2 daemon stop` for that domain before using discovery commands again.
+
+### Connect a workstation to its Zenoh robots
+
+1. Install the Zenoh package once in the workstation's sourced ROS environment with `sudo apt install ros-${ROS_DISTRO}-rmw-zenoh-cpp`. Set `export RMW_IMPLEMENTATION=rmw_zenoh_cpp` in each ROS terminal and export the group's `ROS_DOMAIN_ID` as above.
+2. Start **one router per workstation host** from the experiment branch's `turtlebot3` directory. The same script can also be copied to the workstation as a standalone file. Use the TCP endpoints for this workstation's group. For a one-bot test, include just that Pi. The script appends the four queue settings to the supplied overrides and applies them only to the router process. Keep this terminal open. [ROS 2 Zenoh router configuration](https://github.com/ros2/rmw_zenoh/tree/jazzy#connecting-multiple-hosts)
+
+   ```bash
+   ZENOH_CONFIG_OVERRIDE='connect/endpoints=["tcp/192.168.0.111:7447","tcp/192.168.0.112:7447"]' \
+     bash bringup/scripts/zenoh_router.sh
+   ```
+
+### Verify LiDAR reception
+
+In a second configured terminal, list the topics and receive one scan from each robot. Substitute the group's actual `ROBOT_NAME` values.
+
+```bash
 ros2 node list
 ros2 topic list
+for robot in tb_111 tb_112; do
+  ros2 topic echo --once --qos-reliability best_effort "/$robot/scan" sensor_msgs/msg/LaserScan
+done
 ```
 
-Replace `30` with the configured domain. If the remote uses its own Docker environment, run these commands *inside that environment* instead.
-
-Look for topics beneath the robot namespace, such as `/tb_NO_NAME/scan`. Once found, check that LiDAR messages are arriving:
-
-```bash
-ros2 topic hz /tb_NO_NAME/scan
-```
-
-Substitute your `ROBOT_NAME` if it differs. You can inspect the velocity-command interface before driving:
+To measure the scan rate for one robot, run `ros2 topic hz /tb_NO_NAME/scan`, substituting its `ROBOT_NAME`. You can inspect the velocity-command interface before driving.
 
 ```bash
 ros2 topic info /tb_NO_NAME/cmd_vel -v
@@ -141,7 +168,7 @@ Use this service on a **trusted lab LAN**; it is not an authenticated gateway. L
 | --- | --- |
 | `make tb-*` fails before ROS starts | Docker access after login, available disk space and the container build output. |
 | OpenCR or LiDAR device cannot open | USB connections, `OPENCR_PORT` and `LDS_DEVICE`; check available `/dev/ttyACM*` and `/dev/ttyUSB*` devices. |
-| Remote sees no robot topics | Both sides' `ROS_DOMAIN_ID`, robot namespace, remote ROS environment and network/DDS reachability. |
+| Remote sees no robot topics | Check the namespace, matching `ROS_DOMAIN_ID` and `RMW_IMPLEMENTATION`. For Zenoh, check the workstation router's robot endpoints and TCP reachability on port 7447. |
 | Topics exist but LiDAR is absent | LiDAR power, USB device mapping, `LDS_MODEL`, and the container logs. |
 | Robot receives commands but stops almost immediately | Check that commands arrive continuously (under 0.5-second gaps) with finite values and the correct Twist/TwistStamped type. |
 | Docker Desktop remote has one-way connectivity | Confirm the remote-side route client is running, UDP 45888 is reachable, domains match and a route lease is being renewed. |

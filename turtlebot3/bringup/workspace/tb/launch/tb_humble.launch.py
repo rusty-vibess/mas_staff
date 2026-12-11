@@ -3,15 +3,7 @@
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
-from launch import LaunchDescription
-from launch.actions import (
-    ExecuteProcess,
-    GroupAction,
-    IncludeLaunchDescription,
-    OpaqueFunction,
-    RegisterEventHandler,
-)
-from launch.event_handlers import OnProcessExit
+from launch.actions import ExecuteProcess, GroupAction, IncludeLaunchDescription
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import EnvironmentVariable
@@ -19,7 +11,7 @@ from launch_ros.actions import SetRemap
 
 from workspace.robot_config import robot_name
 from workspace.services.camera import camera_actions
-from workspace.utils.launch import stop_session
+from workspace.utils.launch import robot_launch_description
 
 
 def _launch_robot(context):
@@ -38,6 +30,7 @@ def _launch_robot(context):
     name = robot_name()
     bringup = Path(get_package_share_directory("turtlebot3_bringup"))
     guard = IfCondition(EnvironmentVariable("CMD_VEL_GUARD", default_value="true"))
+
     return actions + [
         GroupAction(
             actions=[
@@ -71,9 +64,4 @@ def _launch_robot(context):
 
 
 def generate_launch_description():
-    return LaunchDescription(
-        [
-            RegisterEventHandler(OnProcessExit(on_exit=stop_session)),
-            OpaqueFunction(function=_launch_robot),
-        ]
-    )
+    return robot_launch_description(_launch_robot)

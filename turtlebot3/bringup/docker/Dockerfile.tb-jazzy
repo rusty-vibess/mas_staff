@@ -41,6 +41,7 @@ RUN apt-get update \
         ros-jazzy-turtlebot3-node \
         ros-jazzy-turtlebot3-description \
         ros-jazzy-robot-state-publisher \
+        ros-jazzy-rmw-zenoh-cpp \
         ros-jazzy-ld08-driver \
         iproute2 \
         gstreamer1.0-plugins-base gstreamer1.0-tools \
