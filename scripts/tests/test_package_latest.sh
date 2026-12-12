@@ -29,7 +29,13 @@ cat > bin/make <<'MOCK'
 set -eu
 echo "$*" >> "$LOG"
 case "$1" in
-  pkg) mkdir -p tmp/pkg-exports; echo package > "tmp/pkg-exports/$RELEASE_TAG.tar.gz" ;;
+  pkg)
+    if [[ "$2" == MODULE=utils/* ]]; then
+      MODULE=${2#MODULE=} bash "$EXPORTER"
+    else
+      mkdir -p tmp/pkg-exports
+      echo package > "tmp/pkg-exports/$RELEASE_TAG.tar.gz"
+    fi ;;
   export-image) echo built > "../tmp/image-exports/turtlebot3-bringup-$DISTRO-docker-image-v1.2.0-arm64.tar.gz" ;;
 esac
 MOCK
@@ -86,3 +92,33 @@ if grep -Fq 'git/refs/tags/' "$LOG"; then exit 1; fi
 record other-v3.0.0 false other-v3.0.0.tar.gz | jq -s . > "$INVENTORY"
 RELEASE_TAG=other-v3.0.0 release latest
 grep -Fq 'git/refs/tags/other-latest' "$LOG"
+
+export EXPORTER="$root/scripts/pkg_export.sh"
+mkdir -p utils/one utils/two
+echo PACKAGE_VERSION=1.0.0 > utils/one/.env.example
+echo PACKAGE_VERSION=2.3.4 > utils/two/.env.example
+echo 'ZENOH_TARGETS=private' > utils/two/.env
+first=util-one-1.0.0.tar.gz
+second=util-two-2.3.4.tar.gz
+for RELEASE_TAG in turtlebot3-v1.3.0 one-v1.0.0 v2.0.0-rc.1; do
+  record "$RELEASE_TAG" true "$package" | jq -s . > "$INVENTORY"
+  : > "$LOG"
+  release package
+  if [[ "$RELEASE_TAG" != turtlebot3-* ]]; then
+    [[ "$(tail -1 "$GITHUB_OUTPUT")" == module= ]]
+  fi
+  for archive in "$first" "$second"; do
+    grep -Fq "release upload $RELEASE_TAG tmp/pkg-exports/$archive" "$LOG"
+  done
+  record "$RELEASE_TAG" true "$first" "$package" | jq -s . > "$INVENTORY"
+  : > "$LOG"
+  release package
+  grep -Fq "release upload $RELEASE_TAG tmp/pkg-exports/$second" "$LOG"
+  if grep -Fq "$first" "$LOG"; then exit 1; fi
+  tar -xOzf "tmp/pkg-exports/$second" two/.env.example | grep -Fxq PACKAGE_VERSION=2.3.4
+  if tar -tzf "tmp/pkg-exports/$second" | grep -Fxq two/.env; then exit 1; fi
+  record "$RELEASE_TAG" true "$first" "$second" "$package" | jq -s . > "$INVENTORY"
+  : > "$LOG"
+  release package
+  if grep -Fq 'release upload' "$LOG"; then exit 1; fi
+done

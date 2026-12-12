@@ -5,3 +5,4 @@
 # dev
 tmp/
 /agents/
+/utils/*/.env

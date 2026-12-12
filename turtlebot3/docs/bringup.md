@@ -120,13 +120,9 @@ When switching middleware on the remote, run `ros2 daemon stop` for that domain 
 
 ### Connect a workstation to its Zenoh robots
 
-1. Install the Zenoh package once in the workstation's sourced ROS environment with `sudo apt install ros-${ROS_DISTRO}-rmw-zenoh-cpp`. Set `export RMW_IMPLEMENTATION=rmw_zenoh_cpp` in each ROS terminal and export the group's `ROS_DOMAIN_ID` as above.
-2. Start **one router per workstation host** from the experiment branch's `turtlebot3` directory. The same script can also be copied to the workstation as a standalone file. Use the TCP endpoints for this workstation's group. For a one-bot test, include just that Pi. The script appends the four queue settings to the supplied overrides and applies them only to the router process. Keep this terminal open. [ROS 2 Zenoh router configuration](https://github.com/ros2/rmw_zenoh/tree/jazzy#connecting-multiple-hosts)
-
-   ```bash
-   ZENOH_CONFIG_OVERRIDE='connect/endpoints=["tcp/192.168.0.111:7447","tcp/192.168.0.112:7447"]' \
-     bash bringup/scripts/zenoh_router.sh
-   ```
+1. Download `util-RMW_zenoh-<VERSION>.tar.gz` from the versioned GitHub Release, extract it, and enter `RMW_zenoh/`. Run `make install` once on the workstation.
+2. Edit `.env` with your robot addresses, for example `ZENOH_TARGETS=192.168.0.111,192.168.0.112`. Use one address for a single Pi.
+3. Run `make run` and keep this terminal open. Use the ROS environment above in a second terminal for discovery.
 
 ### Verify LiDAR reception
 
