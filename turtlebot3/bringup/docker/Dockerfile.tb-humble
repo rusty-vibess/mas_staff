@@ -45,6 +45,7 @@ RUN apt-get update \
         ros-humble-turtlebot3-node \
         ros-humble-turtlebot3-description \
         ros-humble-robot-state-publisher \
+        ros-humble-rmw-zenoh-cpp \
         ros-humble-ld08-driver \
         iproute2 \
         gstreamer1.0-plugins-base gstreamer1.0-tools \

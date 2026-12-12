@@ -14,6 +14,7 @@ mast-head:
 
 help: mast-head ## Show available commands.
 	@printf "\nUsage: $(COLOUR_YELLOW)make pkg MODULE=turtlebot3$(COLOUR_RESET)\n"
+	@printf "Utility: $(COLOUR_YELLOW)make pkg MODULE=utils/RMW_zenoh$(COLOUR_RESET)\n"
 
 pkg: mast-head ## Export a versioned package archive.
 	@bash scripts/pkg_export.sh

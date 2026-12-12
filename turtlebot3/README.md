@@ -12,6 +12,7 @@ It is designed to work as a standalone, versioned package. Download its `.tar.gz
 turtlebot3/
 ├── .env                       # Per-robot settings
 ├── Makefile                   # User-facing commands
+├── utils/                     # Bundled utilities
 ├── bootstrap/
 │   ├── etc/                   # Dependency definitions and version snapshots
 │   ├── scripts/               # Installation, export and validation
@@ -25,6 +26,8 @@ turtlebot3/
 ```
 
 ## Commands
+
+In a checkout, `make build`, `make tb-*` and `make shell-*` refresh `turtlebot3/utils/` from the utilities named in `PACKAGE_UTILS`. Edit the originals under the repository's `utils/` directory. The standalone TurtleBot archive already contains its own copies.
 
 Run these **from the `turtlebot3/` directory on the robot**:
 

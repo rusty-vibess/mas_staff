@@ -52,7 +52,7 @@ Open `turtlebot3/.env` and check the bootstrap settings:
 
 ```dotenv
 PACKAGE_VERSION=1.3.0
-BOOTSTRAP_VERSION=1.0.2
+BOOTSTRAP_VERSION=1.0.3
 BRINGUP_VERSION=1.3.0
 OPENCR_PORT=/dev/ttyACM0
 OPENCR_MODEL=burger
@@ -85,13 +85,13 @@ Run this **as your normal user**, without `sudo`. The script calls `sudo` for th
 The setup script:
 
 1. Checks the OS release, architecture, selected model and bootstrap snapshot.
-2. Enables the `armhf` architecture and installs the recorded host prerequisites.
+2. Enables the `armhf` architecture and installs the recorded host prerequisites, including GNU Screen and Git.
 3. Removes conflicting Docker packages if present, then configures Docker's official Debian repository.
 4. Installs Docker Engine, Compose and Buildx, configures build-cache garbage collection, enables Docker and adds the current user to the `docker` group.
 5. Downloads the recorded ROS 2 OpenCR firmware, checks its SHA-256 and flashes the selected board.
 6. Saves the flashed firmware commit/checksum to `/var/lib/turtlebot3/opencr-flash.conf` for later checking.
 
-`BOOTSTRAP_VERSION=1.0.2` selects `bootstrap/etc/bootstrap-v1.0.2.conf`.
+`BOOTSTRAP_VERSION=1.0.3` selects `bootstrap/etc/bootstrap-v1.0.3.conf`.
 
 - Docker Engine (`docker-ce`) and Docker CLI (`docker-ce-cli`) accept minor and patch releases in the `29.x` series. Bootstrap fails if APT cannot resolve that series.
 - The other host packages follow the configured APT repositories. That includes Vim, containerd, Compose, Buildx and the host prerequisites.
@@ -153,7 +153,7 @@ Use the bootstrap baseline shipped with the release when preparing lab robots.
 
 When intentionally creating a *new* dependency/firmware baseline:
 
-1. Choose a new `BOOTSTRAP_VERSION` in `.env` (for example `1.0.3`).
+1. Choose a new `BOOTSTRAP_VERSION` in `.env` (for example `1.0.4`).
 2. Adjust package definitions or the firmware reference in `bootstrap/etc/bootstrap-version.conf` as required.
 3. Install from the dependency definitions and resolve the firmware reference:
 

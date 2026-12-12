@@ -7,6 +7,7 @@ Staff tooling for the UCL Real-World Multi-Agent Systems labs. The repository co
 | Package | Purpose |
 | --- | --- |
 | [`turtlebot3/`](turtlebot3/) | TurtleBot3 host setup, OpenCR firmware, and containerised ROS 2 bringup. |
+| [`utils/RMW_zenoh/`](utils/RMW_zenoh/) | Workstation Zenoh router for one or more robots on Humble or Jazzy. |
 
 ## Repository structure
 
@@ -31,6 +32,10 @@ mas_staff/
 This gives every robot a known package version and avoids deploying whatever happens to be under development.
 
 To create a package archive locally, run `make pkg MODULE=turtlebot3` from the repository root. `MODULE` names a top-level package directory whose `.env` defines `PACKAGE_VERSION`. The archive is written to `tmp/pkg-exports/`. For TurtleBot commands, enter the extracted `turtlebot3/` directory and run `make` to see the available targets.
+
+For a utility, run `make pkg MODULE=utils/RMW_zenoh`. Every versioned release includes `util-<MODULE_NAME>-<VERSION>.tar.gz` for each directory under `utils/`, using `PACKAGE_VERSION` from its shipped `.env.example`.
+
+To bundle utilities with a package, set `PACKAGE_UTILS="RMW_zenoh, another_util"` in the package's `.env`. Use a comma and a space between names. The exporter copies each whole utility from the checkout into the package's `utils/` directory using the same contents as its standalone archive. GitHub Releases use the same exporter.
 
 To release TurtleBot3, merge the changes into main and publish a GitHub Release tagged `turtlebot3-v<PACKAGE_VERSION>` at that commit. Actions creates the package archive and attaches Jazzy and Humble ARM64 archives. Bump `BRINGUP_VERSION` for new image contents. A package that retains that version reuses the published image bytes.
 

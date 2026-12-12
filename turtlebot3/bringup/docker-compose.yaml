@@ -10,6 +10,7 @@ x-tb-ros: &tb-ros
   environment:
     # .env file arg mapping; maps args from Pi OS into container
     ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-30}
+    RMW_IMPLEMENTATION: ${RMW_IMPLEMENTATION:-rmw_zenoh_cpp}
     ROBOT_NAME: ${ROBOT_NAME:?set ROBOT_NAME in .env}
     TURTLEBOT3_MODEL: ${OPENCR_MODEL:-burger}
     LDS_MODEL: ${LDS_MODEL:-LDS-02}
@@ -18,15 +19,15 @@ x-tb-ros: &tb-ros
     MANAGED_GATEWAY: ${MANAGED_GATEWAY:-true}
     # hardware device flags
     USE_OPENCR: "${USE_OPENCR:-true}"
-    USE_CAMERA: "${USE_CAMERA:-false}"
-    CAMERA_RESOLUTION: "${CAMERA_RESOLUTION:-1080x720}"
-    CAMERA_FPS: "${CAMERA_FPS:-24}"
-    CAMERA_BITRATE_BPS: "${CAMERA_BITRATE_BPS:-5000000}"
+    USE_CAMERA: "${USE_CAMERA:-true}"
+    CAMERA_RESOLUTION: "${CAMERA_RESOLUTION:-720x480}"
+    CAMERA_FPS: "${CAMERA_FPS:-30}"
+    CAMERA_BITRATE_BPS: "${CAMERA_BITRATE_BPS:-1500000}"
     # sim_time defaults false as it is real-world TurtleBot bringup
     USE_SIM_TIME: "false"
-    RMW_IMPLEMENTATION: rmw_fastrtps_cpp
   volumes:
     - .:/workspace:ro
+    - ../utils:/utils:ro
     - /run/udev:/run/udev:ro
 
 services:

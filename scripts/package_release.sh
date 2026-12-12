@@ -2,8 +2,12 @@
 set -Eeuo pipefail
 
 version_pattern='[0-9]+\.[0-9]+\.[0-9]+'
-[[ "$RELEASE_TAG" =~ ^([a-zA-Z0-9_-]+)-v($version_pattern)$ ]] || exit 0
-module=${BASH_REMATCH[1]}
+module=
+if [[ "$RELEASE_TAG" =~ ^([a-zA-Z0-9_-]+)-v($version_pattern)$ ]]; then
+  module=${BASH_REMATCH[1]}
+elif [[ ! "$RELEASE_TAG" =~ ^([a-zA-Z0-9_-]+-)?v?$version_pattern([-+][a-zA-Z0-9.+-]+)?$ ]]; then
+  exit 0
+fi
 package_archive="$RELEASE_TAG.tar.gz"
 repo="repos/$GH_REPO"
 if [[ "$module" == turtlebot3 ]]; then
@@ -27,10 +31,21 @@ image_archive() {
 }
 
 prepare_package() {
+  local util archive
   if [[ "$module" == turtlebot3 ]] && ! has_asset "$package_archive"; then
     make pkg MODULE=turtlebot3
     gh release upload "$RELEASE_TAG" "tmp/pkg-exports/$package_archive"
   fi
+  for util in utils/*; do
+    [[ -d "$util" ]] || continue
+    archive=$(MODULE="$util" bash "$(dirname "${BASH_SOURCE[0]}")/pkg_export.sh" --archive-name)
+    if ! has_asset "$archive"; then
+      make pkg MODULE="$util"
+      gh release upload "$RELEASE_TAG" "tmp/pkg-exports/$archive" --clobber
+    fi
+  done
+  # only primary packages have a latest alias
+  if [[ "$module" != turtlebot3 ]] && ! has_asset "$package_archive"; then module=; fi
   echo "module=$module" >> "$GITHUB_OUTPUT"
 }
 

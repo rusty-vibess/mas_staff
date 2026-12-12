@@ -17,11 +17,13 @@ Check `.env` before starting the drivers. The current package defaults are:
 ```bash
 # Package versions
 PACKAGE_VERSION=1.3.0
-BOOTSTRAP_VERSION=1.0.2
-BRINGUP_VERSION=1.3.0
+PACKAGE_UTILS="RMW_zenoh"
+BOOTSTRAP_VERSION=1.0.3
+BRINGUP_VERSION=1.4.0
 
 # ROS 2: Runtime config
 ROS_DOMAIN_ID=30
+RMW_IMPLEMENTATION=rmw_zenoh_cpp
 ROBOT_NAME=tb_NO_NAME
 
 # TurtleBot: Hardware and device config
@@ -29,12 +31,14 @@ LDS_MODEL=LDS-02
 LDS_DEVICE=/dev/ttyUSB0
 OPENCR_PORT=/dev/ttyACM0
 OPENCR_MODEL=burger
-# Camera defaults assume the Raspberry Pi 4 and IMX219 used at the time of writing.
-USE_CAMERA=false
+# Camera defaults assume the Raspberry Pi 4 and IMX219 used at the time of writing
+USE_CAMERA=true
 CAMERA_DEVICE=/dev/video0
-CAMERA_RESOLUTION=1080x720
-CAMERA_FPS=24
-CAMERA_BITRATE_BPS=5000000
+# 3:2 aspect ratio (720x480, 1080x720, 1620x1080)
+CAMERA_RESOLUTION=720x480
+CAMERA_FPS=30
+# Recommend 2.5Mbps for 720p24 and 1.5Mbps for 480p30
+CAMERA_BITRATE_BPS=1500000
 
 # Extra: Provides crash protection; if /cmd_vel recieves no update for 0.5s, set vel to 0.0
 CMD_VEL_GUARD=true
@@ -46,12 +50,13 @@ The important relationships are:
 
 - **`BRINGUP_VERSION`** identifies the bringup image bundled with the package.
 - **`ROS_DOMAIN_ID`** must match the controllers ROS 2 domain. Robots meant to communicate in the same ROS graph should use the same domain.
+- **`RMW_IMPLEMENTATION`** defaults to `rmw_zenoh_cpp`. Set it to `rmw_fastrtps_cpp` for Fast DDS. Use the same setting on the workstation.
 - **`ROBOT_NAME`** is the *full* robot namespace, defaulting to `tb_NO_NAME`. Give each robot a unique name. Use letters, digits and underscores, with a letter/underscore first; do not include a leading `/`.
 - **`OPENCR_MODEL` / `OPENCR_PORT`** must agree with the physical platform and USB serial device.
 - **`LDS_MODEL` / `LDS_DEVICE`** select the LiDAR model and USB serial device.
-- **`USE_CAMERA`** enables camera bringup. **`CAMERA_DEVICE`** maps the capture device. On startup, `rpicam-hello` identifies the Unicam and ISP media devices on the Pi.
+- **`USE_CAMERA`** defaults to `true`. Set it to `false` on a Pi without a camera. **`CAMERA_DEVICE`** maps the capture device. On startup, `rpicam-hello` identifies the Unicam and ISP media devices on the Pi.
   Bringup discovers the IMX219 sensor, ISP video nodes and encoder by their kernel names.
-- **`CAMERA_RESOLUTION`** and **`CAMERA_FPS`** set the capture mode. The default is 1080×720 at 24 fps.
+- **`CAMERA_RESOLUTION`** and **`CAMERA_FPS`** set the capture mode. The default is 720×480 at 30 fps.
 - **`CAMERA_BITRATE_BPS`** sets the encoder's target average bitrate in bits per second.
 - **`CMD_VEL_GUARD`** enables a command-loss safety stop. We recommend leaving it enabled.
 - **`MANAGED_GATEWAY`** enables the route-registration service used by compatible Docker Desktop remotes. It is not required for remotes with direct network reachability.
@@ -85,6 +90,17 @@ Leave this terminal running during the lab. To stop bringup, press **Ctrl-C**; t
 
 To open a shell in the matching robot container, use `make shell-jazzy` for Jazzy or `make shell-humble` for Humble. If the service is already running, the command opens a shell in that container. Otherwise, it builds the image if needed and starts a temporary container with a shell; this does not start the drivers. Exit the shell with `exit`.
 
+### Switch middleware
+
+Stop bringup with **Ctrl-C**. In `.env`, set `RMW_IMPLEMENTATION=rmw_zenoh_cpp` for Zenoh or `RMW_IMPLEMENTATION=rmw_fastrtps_cpp` for Fast DDS. Restart with the same `make tb-jazzy` or `make tb-humble` command.
+
+Fast DDS starts the drivers immediately. Zenoh starts one router on the Pi and waits up to 15 seconds for readiness before starting the drivers. If the router exits, bringup stops. The Pi and workstation use the same 16 KiB router profile with one normal-data batch, a 100 µs drop wait and a 15 ms fragment deadline. ROS nodes use their standard session settings.
+
+To verify a switch, run both checks while bringup is running, before and after the restart.
+
+- On the Pi, `docker inspect --format '{{.Image}}' turtlebot-tb` should show the same image ID both times.
+- In the running container (`make shell-jazzy` or `make shell-humble`), `python3 -c 'from rclpy.utilities import get_rmw_implementation_identifier as rmw; print(rmw())'` should print the RMW selected for that run.
+
 ### How Docker is configured
 
 A Docker **image** contains the software needed to run the drivers; a **container** is a running instance of that image. The Make command builds the selected image and starts its container.
@@ -95,25 +111,35 @@ The [Jazzy Dockerfile](../bringup/docker/Dockerfile.tb-jazzy) and [Humble Docker
 
 ## 3. Check ROS from the remote
 
-On the **remote**, source its ROS 2 environment and select the same domain as the robot. For a Jazzy remote, for example:
+On the **remote**, use the robot's ROS distribution, middleware and domain in every ROS terminal. For a remote running ROS in Docker, use shells in the same ROS container. This example selects Humble and Zenoh on domain 30.
 
 ```bash
-source /opt/ros/jazzy/setup.bash
+source /opt/ros/humble/setup.bash
 export ROS_DOMAIN_ID=30
+export RMW_IMPLEMENTATION=rmw_zenoh_cpp
+```
 
+When switching middleware on the remote, run `ros2 daemon stop` for that domain before using discovery commands again.
+
+### Connect a workstation to its Zenoh robots
+
+1. Download `util-RMW_zenoh-<VERSION>.tar.gz` from the versioned GitHub Release, extract it, and enter `RMW_zenoh/`. Run `make install` once on the workstation.
+2. Edit `.env` with your robot addresses, for example `ZENOH_TARGETS=192.168.0.111,192.168.0.112`. Use one address for a single Pi.
+3. Run `make run` and keep this terminal open. Use the ROS environment above in a second terminal for discovery.
+
+### Verify LiDAR reception
+
+In a second configured terminal, list the topics and receive one scan from each robot. Substitute the group's actual `ROBOT_NAME` values.
+
+```bash
 ros2 node list
 ros2 topic list
+for robot in tb_111 tb_112; do
+  ros2 topic echo --once --qos-reliability best_effort "/$robot/scan" sensor_msgs/msg/LaserScan
+done
 ```
 
-Replace `30` with the configured domain. If the remote uses its own Docker environment, run these commands *inside that environment* instead.
-
-Look for topics beneath the robot namespace, such as `/tb_NO_NAME/scan`. Once found, check that LiDAR messages are arriving:
-
-```bash
-ros2 topic hz /tb_NO_NAME/scan
-```
-
-Substitute your `ROBOT_NAME` if it differs. You can inspect the velocity-command interface before driving:
+To measure the scan rate for one robot, run `ros2 topic hz /tb_NO_NAME/scan`, substituting its `ROBOT_NAME`. You can inspect the velocity-command interface before driving.
 
 ```bash
 ros2 topic info /tb_NO_NAME/cmd_vel -v
@@ -141,7 +167,7 @@ Use this service on a **trusted lab LAN**; it is not an authenticated gateway. L
 | --- | --- |
 | `make tb-*` fails before ROS starts | Docker access after login, available disk space and the container build output. |
 | OpenCR or LiDAR device cannot open | USB connections, `OPENCR_PORT` and `LDS_DEVICE`; check available `/dev/ttyACM*` and `/dev/ttyUSB*` devices. |
-| Remote sees no robot topics | Both sides' `ROS_DOMAIN_ID`, robot namespace, remote ROS environment and network/DDS reachability. |
+| Remote sees no robot topics | Check the namespace, matching `ROS_DOMAIN_ID` and `RMW_IMPLEMENTATION`. For Zenoh, check the workstation router's robot endpoints and TCP reachability on port 7447. |
 | Topics exist but LiDAR is absent | LiDAR power, USB device mapping, `LDS_MODEL`, and the container logs. |
 | Robot receives commands but stops almost immediately | Check that commands arrive continuously (under 0.5-second gaps) with finite values and the correct Twist/TwistStamped type. |
 | Docker Desktop remote has one-way connectivity | Confirm the remote-side route client is running, UDP 45888 is reachable, domains match and a route lease is being renewed. |

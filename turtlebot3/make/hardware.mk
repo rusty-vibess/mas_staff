@@ -6,9 +6,9 @@ hardware-setting = $(if $(filter undefined,$(origin $(1))),\
 
 check-hardware-flag = $(if $(filter-out true false,$(2)),$(error $(1) must be true or false))
 
-# default to OpenCR on and camera off, matching the base Compose file
+# enable OpenCR and camera by default, matching the base Compose file
 use-opencr = $(call check-hardware-flag,USE_OPENCR,$(1))$(if $(filter false,$(1)),false,true)
-use-camera = $(call check-hardware-flag,USE_CAMERA,$(1))$(if $(filter true,$(1)),true,false)
+use-camera = $(call check-hardware-flag,USE_CAMERA,$(1))$(if $(filter false,$(1)),false,true)
 
 compose-settings = $(shell $(COMPOSE) config --environment)
 # collect the overlay first so a failed probe stops bringup
