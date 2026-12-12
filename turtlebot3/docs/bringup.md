@@ -17,6 +17,7 @@ Check `.env` before starting the drivers. The current package defaults are:
 ```bash
 # Package versions
 PACKAGE_VERSION=1.3.0
+PACKAGE_UTILS="RMW_zenoh"
 BOOTSTRAP_VERSION=1.0.3
 BRINGUP_VERSION=1.4.0
 

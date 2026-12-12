@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
+export EXPORTER="$root/scripts/pkg_export.sh"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
@@ -29,13 +30,7 @@ cat > bin/make <<'MOCK'
 set -eu
 echo "$*" >> "$LOG"
 case "$1" in
-  pkg)
-    if [[ "$2" == MODULE=utils/* ]]; then
-      MODULE=${2#MODULE=} bash "$EXPORTER"
-    else
-      mkdir -p tmp/pkg-exports
-      echo package > "tmp/pkg-exports/$RELEASE_TAG.tar.gz"
-    fi ;;
+  pkg) MODULE=${2#MODULE=} bash "$EXPORTER" ;;
   export-image) echo built > "../tmp/image-exports/turtlebot3-bringup-$DISTRO-docker-image-v1.2.0-arm64.tar.gz" ;;
 esac
 MOCK
@@ -93,13 +88,18 @@ record other-v3.0.0 false other-v3.0.0.tar.gz | jq -s . > "$INVENTORY"
 RELEASE_TAG=other-v3.0.0 release latest
 grep -Fq 'git/refs/tags/other-latest' "$LOG"
 
-export EXPORTER="$root/scripts/pkg_export.sh"
 mkdir -p utils/one utils/two
 echo PACKAGE_VERSION=1.0.0 > utils/one/.env.example
 echo PACKAGE_VERSION=2.3.4 > utils/two/.env.example
 echo 'ZENOH_TARGETS=private' > utils/two/.env
 first=util-one-1.0.0.tar.gz
 second=util-two-2.3.4.tar.gz
+printf 'PACKAGE_UTILS="one, two"\n' >> turtlebot3/.env
+record "$RELEASE_TAG" false | jq -s . > "$INVENTORY"
+release package
+for util in one two; do
+  tar -xOzf "tmp/pkg-exports/$package" "turtlebot3/utils/$util/.env.example" | cmp - "utils/$util/.env.example"
+done
 for RELEASE_TAG in turtlebot3-v1.3.0 one-v1.0.0 v2.0.0-rc.1; do
   record "$RELEASE_TAG" true "$package" | jq -s . > "$INVENTORY"
   : > "$LOG"

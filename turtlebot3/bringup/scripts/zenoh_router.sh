@@ -1,1 +1,0 @@
-../../../utils/RMW_zenoh/scripts/zenoh_router.sh

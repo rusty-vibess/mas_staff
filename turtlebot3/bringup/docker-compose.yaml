@@ -27,8 +27,7 @@ x-tb-ros: &tb-ros
     USE_SIM_TIME: "false"
   volumes:
     - .:/workspace:ro
-    # The router symlink in a checkout points outside the /workspace mount.
-    - ./scripts/zenoh_router.sh:/utils/RMW_zenoh/scripts/zenoh_router.sh:ro
+    - ../utils:/utils:ro
     - /run/udev:/run/udev:ro
 
 services:

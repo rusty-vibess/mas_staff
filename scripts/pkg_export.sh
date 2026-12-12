@@ -38,29 +38,48 @@ if [[ ${1:-} == --archive-name ]]; then
   printf '%s\n' "${archive##*/}"
   exit 0
 fi
-mkdir -p tmp/pkg-exports
-stage="$(mktemp -d "tmp/pkg-exports/.$name.XXXXXX")"
-trap 'rm -rf -- "$stage"' EXIT
-temporary_archive="$stage/package.tar.gz"
-if [[ "$MODULE" == turtlebot3 ]]; then
-  cp -RP "$MODULE" "$stage/"
-  cp utils/RMW_zenoh/scripts/zenoh_router.sh "$stage/router"
-  mv -f "$stage/router" "$stage/$MODULE/bringup/scripts/zenoh_router.sh"
-  parent=$stage
-fi
-COPYFILE_DISABLE=1 tar --format=ustar --no-xattrs --no-acls "${tar_options[@]}" -czf "$temporary_archive" -C "$parent" -- "$name"
 
-if ! tar -xOzf "$temporary_archive" -- "$name/$config" | awk '
-  /^[[:space:]]*(export[[:space:]]+)?REMOTE_FILE_EXCHANGE_API_KEY[[:space:]]*=/ {
+write_tar() {
+  COPYFILE_DISABLE=1 tar --format=ustar --no-xattrs --no-acls "${tar_options[@]}" "$@"
+}
+
+check_blank_key() {
+  awk '/^[[:space:]]*(export[[:space:]]+)?REMOTE_FILE_EXCHANGE_API_KEY[[:space:]]*=/ {
     sub(/^[^=]*=/, "")
     sub(/[[:space:]]+#.*$/, "")
     gsub(/^[[:space:]]+|[[:space:]]+$/, "")
     if ($0 != "" && $0 != "\"\"" && $0 != "\047\047") exit 1
+  }' || {
+    printf 'Error: the package must contain %s/%s with REMOTE_FILE_EXCHANGE_API_KEY blank.\n' "$name" "$config" >&2
+    return 1
   }
-'; then
-  printf 'Error: the package must contain %s/%s with REMOTE_FILE_EXCHANGE_API_KEY blank.\n' "$name" "$config" >&2
+}
+
+if [[ ${1:-} == --copy-into && "$MODULE" == utils/* ]]; then
+  write_tar -cf - -C "$parent" -- "$name" | tar -xf - -C "${2:?missing utility destination}"
+  check_blank_key < "$2/$name/$config"
+  exit 0
+fi
+mkdir -p tmp/pkg-exports
+stage="$(mktemp -d "tmp/pkg-exports/.$name.XXXXXX")"
+trap 'rm -rf -- "$stage"' EXIT
+temporary_archive="$stage/package.tar.gz"
+scripts_dir=$(dirname -- "${BASH_SOURCE[0]}")
+utils_setting='^[[:space:]]*(export[[:space:]]+)?PACKAGE_UTILS='
+if [[ "$parent" == . ]] && { [[ -f "$MODULE/make/repo.mk" ]] || grep -Eq "$utils_setting" "$MODULE/$config"; }; then
+  if [[ ${1:-} == --refresh-utils ]]; then
+    python3 "$scripts_dir/bundle_utils.py" "$MODULE" "$stage" "$MODULE/utils"
+    exit 0
+  fi
+  write_tar --exclude="$name/utils" --exclude="$name/make/repo.mk" -cf - -- "$name" | tar -xf - -C "$stage"
+  python3 "$scripts_dir/bundle_utils.py" "$stage/$name" "$stage" "$stage/$name/utils"
+  parent=$stage
+elif [[ ${1:-} == --refresh-utils ]]; then
+  printf 'Error: %s does not declare bundled utilities.\n' "$MODULE" >&2
   exit 1
 fi
+write_tar -czf "$temporary_archive" -C "$parent" -- "$name"
+tar -xOzf "$temporary_archive" -- "$name/$config" | check_blank_key
 
 mv -- "$temporary_archive" "$archive"
 printf '\033[36m==>\033[0m Exported %s\n' "$archive"

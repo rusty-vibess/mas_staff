@@ -21,8 +21,9 @@ def _start_bringup(context, launch_robot):
     if context.environment.get("RMW_IMPLEMENTATION") != "rmw_zenoh_cpp":
         return launch_robot(context)
 
+    launcher = Path(__file__).resolve().parents[3] / "utils/RMW_zenoh/scripts/zenoh_router.sh"
     router = ExecuteProcess(
-        cmd=["bash", str(Path(__file__).resolve().parents[2] / "scripts" / "zenoh_router.sh")],
+        cmd=["bash", str(launcher)],
         name="rmw_zenohd",
         output="screen",
     )

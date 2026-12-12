@@ -7,6 +7,7 @@ COLOUR_CYAN   := \033[36m
 DISPLAY_GOALS := $(if $(MAKECMDGOALS),$(MAKECMDGOALS),help)
 
 include make/hardware.mk
+-include make/repo.mk
 
 .PHONY: mast-head help bootstrap build export-image export check tb-humble tb-jazzy shell-humble shell-jazzy
 

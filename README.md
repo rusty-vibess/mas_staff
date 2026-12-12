@@ -35,6 +35,8 @@ To create a package archive locally, run `make pkg MODULE=turtlebot3` from the r
 
 For a utility, run `make pkg MODULE=utils/RMW_zenoh`. Every versioned release includes `util-<MODULE_NAME>-<VERSION>.tar.gz` for each directory under `utils/`, using `PACKAGE_VERSION` from its shipped `.env.example`.
 
+To bundle utilities with a package, set `PACKAGE_UTILS="RMW_zenoh, another_util"` in the package's `.env`. Use a comma and a space between names. The exporter copies each whole utility from the checkout into the package's `utils/` directory using the same contents as its standalone archive. GitHub Releases use the same exporter.
+
 To release TurtleBot3, merge the changes into main and publish a GitHub Release tagged `turtlebot3-v<PACKAGE_VERSION>` at that commit. Actions creates the package archive and attaches Jazzy and Humble ARM64 archives. Bump `BRINGUP_VERSION` for new image contents. A package that retains that version reuses the published image bytes.
 
 The stable download URL is `releases/download/turtlebot3-latest/turtlebot3-latest.tar.gz`. Its release page links to the newest stable package with all three assets. Prereleases also receive the three assets.
