@@ -31,12 +31,14 @@ LDS_MODEL=LDS-02
 LDS_DEVICE=/dev/ttyUSB0
 OPENCR_PORT=/dev/ttyACM0
 OPENCR_MODEL=burger
-# Camera defaults assume the Raspberry Pi 4 and IMX219 used at the time of writing.
-USE_CAMERA=false
+# Camera defaults assume the Raspberry Pi 4 and IMX219 used at the time of writing
+USE_CAMERA=true
 CAMERA_DEVICE=/dev/video0
-CAMERA_RESOLUTION=1080x720
-CAMERA_FPS=24
-CAMERA_BITRATE_BPS=5000000
+# 3:2 aspect ratio (720x480, 1080x720, 1620x1080)
+CAMERA_RESOLUTION=720x480
+CAMERA_FPS=30
+# Recommend 2.5Mbps for 720p24 and 1.5Mbps for 480p30
+CAMERA_BITRATE_BPS=1500000
 
 # Extra: Provides crash protection; if /cmd_vel recieves no update for 0.5s, set vel to 0.0
 CMD_VEL_GUARD=true
@@ -48,13 +50,13 @@ The important relationships are:
 
 - **`BRINGUP_VERSION`** identifies the bringup image bundled with the package.
 - **`ROS_DOMAIN_ID`** must match the controllers ROS 2 domain. Robots meant to communicate in the same ROS graph should use the same domain.
-- **`RMW_IMPLEMENTATION`** selects the middleware for this robot. The experiment branch sets `rmw_zenoh_cpp` in `.env`. Set it to `rmw_fastrtps_cpp` for a Fast DDS comparison. Use the same setting on the workstation.
+- **`RMW_IMPLEMENTATION`** defaults to `rmw_zenoh_cpp`. Set it to `rmw_fastrtps_cpp` for Fast DDS. Use the same setting on the workstation.
 - **`ROBOT_NAME`** is the *full* robot namespace, defaulting to `tb_NO_NAME`. Give each robot a unique name. Use letters, digits and underscores, with a letter/underscore first; do not include a leading `/`.
 - **`OPENCR_MODEL` / `OPENCR_PORT`** must agree with the physical platform and USB serial device.
 - **`LDS_MODEL` / `LDS_DEVICE`** select the LiDAR model and USB serial device.
-- **`USE_CAMERA`** enables camera bringup. **`CAMERA_DEVICE`** maps the capture device. On startup, `rpicam-hello` identifies the Unicam and ISP media devices on the Pi.
+- **`USE_CAMERA`** defaults to `true`. Set it to `false` on a Pi without a camera. **`CAMERA_DEVICE`** maps the capture device. On startup, `rpicam-hello` identifies the Unicam and ISP media devices on the Pi.
   Bringup discovers the IMX219 sensor, ISP video nodes and encoder by their kernel names.
-- **`CAMERA_RESOLUTION`** and **`CAMERA_FPS`** set the capture mode. The default is 1080×720 at 24 fps.
+- **`CAMERA_RESOLUTION`** and **`CAMERA_FPS`** set the capture mode. The default is 720×480 at 30 fps.
 - **`CAMERA_BITRATE_BPS`** sets the encoder's target average bitrate in bits per second.
 - **`CMD_VEL_GUARD`** enables a command-loss safety stop. We recommend leaving it enabled.
 - **`MANAGED_GATEWAY`** enables the route-registration service used by compatible Docker Desktop remotes. It is not required for remotes with direct network reachability.

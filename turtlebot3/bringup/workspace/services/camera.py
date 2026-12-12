@@ -10,13 +10,13 @@ from workspace.robot_config import robot_name
 
 
 def camera_actions(context):
-    if not IfCondition(EnvironmentVariable("USE_CAMERA", default_value="false")).evaluate(context):
+    if not IfCondition(EnvironmentVariable("USE_CAMERA", default_value="true")).evaluate(context):
         return []
 
     try:
-        width, height = map(int, os.environ.get("CAMERA_RESOLUTION", "1080x720").split("x"))
-        fps = int(os.environ.get("CAMERA_FPS", "24"))
-        bitrate = int(os.environ.get("CAMERA_BITRATE_BPS", "5000000"))
+        width, height = map(int, os.environ.get("CAMERA_RESOLUTION", "720x480").split("x"))
+        fps = int(os.environ.get("CAMERA_FPS", "30"))
+        bitrate = int(os.environ.get("CAMERA_BITRATE_BPS", "1500000"))
     except ValueError as error:
         raise ValueError(
             "Use WIDTHxHEIGHT for CAMERA_RESOLUTION and integers for CAMERA_FPS and CAMERA_BITRATE_BPS"

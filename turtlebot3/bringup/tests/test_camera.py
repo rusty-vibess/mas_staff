@@ -26,13 +26,13 @@ class CameraTests(unittest.TestCase):
 
     def test_camera_without_opencr(self):
         cases = [
-            ({}, (1080, 720, 24, 5000000)),
+            ({}, (720, 480, 30, 1500000)),
             ({"CAMERA_RESOLUTION": "640x480", "CAMERA_FPS": "15", "CAMERA_BITRATE_BPS": "900000"},
              (640, 480, 15, 900000)),
         ]
         for settings, (width, height, fps, bitrate) in cases:
             with self.subTest(settings=settings), patch.dict(
-                os.environ, {**self.env, "USE_CAMERA": "true", **settings}, clear=True
+                os.environ, {**self.env, **settings}, clear=True
             ):
                 with patch("workspace.services.camera.Node") as encoder:
                     actions = self.launch_robot(LaunchContext())

@@ -20,6 +20,7 @@ echo stale > utils/second/old
 archive=tmp/pkg-exports/turtlebot3-v1.2.3.tar.gz
 
 # exercise the real bringup targets without starting hardware
+export USE_CAMERA=false
 printf 'exit 0\n' > turtlebot3/bringup/scripts/build_image.sh
 cat > "$work/bin/docker" <<'SH'
 #!/usr/bin/env bash
