@@ -6,7 +6,7 @@ case "$service" in
   tb-ros-jazzy|tb-ros-humble) image="turtlebot3-bringup-${service#tb-ros-}:latest" ;;
   *) printf 'Choose DISTRO=jazzy or DISTRO=humble.\n' >&2; exit 1 ;;
 esac
-source ./.env
+source ./manifest.conf
 
 is_pi_image() {
   local platform
@@ -63,7 +63,7 @@ if [[ "${BRINGUP_VERSION:-}" =~ $version_pattern ]]; then
   fi
   printf 'GitHub release image unavailable.\n' >&2
 elif [[ "${2:-}" == --export ]]; then
-  printf 'Set a valid BRINGUP_VERSION in .env to export images.\n' >&2
+  printf 'Set a valid BRINGUP_VERSION in manifest.conf to export images.\n' >&2
   exit 1
 fi
 

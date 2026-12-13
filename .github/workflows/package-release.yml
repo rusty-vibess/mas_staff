@@ -12,6 +12,7 @@ concurrency:
   queue: max
 
 env:
+  PYTHONPATH: .
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
   RELEASE_TAG: ${{ github.event.release.tag_name }}
@@ -24,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - id: prepare
-        run: bash scripts/package_release.sh package
+        run: python3 .github/release/publish.py package
 
   image:
     needs: package
@@ -36,16 +37,16 @@ jobs:
         distro: [jazzy, humble]
     steps:
       - uses: actions/checkout@v6
-      - run: bash scripts/package_release.sh image
+      - run: bash .github/release/image.sh
         env:
           DISTRO: ${{ matrix.distro }}
 
   latest:
     needs: [package, image]
     if: >-
-      ${{ !cancelled() && needs.package.result == 'success' && needs.package.outputs.module != '' &&
+      ${{ !cancelled() && needs.package.result == 'success' &&
       (needs.image.result == 'success' || needs.image.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: bash scripts/package_release.sh latest
+      - run: python3 .github/release/publish.py latest

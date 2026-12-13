@@ -1,3 +1,5 @@
+-include pkg/update/commands.mk
+
 export DISTRO
 
 .DEFAULT_GOAL := help
@@ -9,10 +11,13 @@ DISPLAY_GOALS := $(if $(MAKECMDGOALS),$(MAKECMDGOALS),help)
 
 .PHONY: mast-head help install run
 
+ifndef PKG_INNER
 mast-head:
 	@printf "$(COLOUR_CYAN)==>$(COLOUR_RESET) MAS Zenoh router\n"
 	@printf "$(COLOUR_CYAN)==>$(COLOUR_RESET) Command: $(COLOUR_YELLOW)$(DISPLAY_GOALS)$(COLOUR_RESET)\n"
+endif
 
+ifndef PKG_DISPATCH
 ##@ Main commands
 help: mast-head ## Show available commands.
 	@printf "\nUsage: $(COLOUR_YELLOW)make <command>$(COLOUR_RESET)\n"
@@ -44,3 +49,4 @@ install: mast-head .env ## Install Zenoh for local ROS distributions.
 
 run: mast-head .env ## Connect to the robots in .env.
 	@python3 scripts/workstation.py run
+endif

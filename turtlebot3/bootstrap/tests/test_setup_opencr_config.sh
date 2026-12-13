@@ -7,6 +7,7 @@ trap 'rm -rf -- "$WORK_DIR"' EXIT
 FIXTURE="$WORK_DIR/package with spaces"
 mkdir -p "$FIXTURE/bootstrap/scripts" "$FIXTURE/bootstrap/etc"
 cp "$BOOTSTRAP_DIR/scripts/config.sh" "$FIXTURE/bootstrap/scripts/"
+printf 'BOOTSTRAP_VERSION=1.0.3\n' > "$FIXTURE/manifest.conf"
 cp "$BOOTSTRAP_DIR/etc/bootstrap-version.conf" "$FIXTURE/bootstrap/etc/"
 CONFIG_FILE="$FIXTURE/bootstrap/scripts/config.sh"
 PROBE="$FIXTURE/bootstrap/scripts/probe.sh"
@@ -44,7 +45,8 @@ check '/dev/OpenCR USB|burger|1.0.3' env OPENCR_MODEL=burger bash "$PROBE" --not
 check '/dev/terminal|waffle|1.0.3' env OPENCR_PORT=/dev/terminal bash "$PROBE" --not-pinned
 check '/dev/terminal|burger|1.0.3' env OPENCR_PORT=/dev/terminal OPENCR_MODEL=burger bash "$PROBE" --not-pinned
 check '/dev/OpenCR USB|waffle|1.0.3' env OPENCR_PORT= OPENCR_MODEL= bash "$PROBE" --not-pinned
-printf 'BOOTSTRAP_VERSION=1.2.0\n' > "$FIXTURE/.env"
+printf 'BOOTSTRAP_VERSION=0.0.1\n' > "$FIXTURE/.env"
+printf 'BOOTSTRAP_VERSION=1.2.0\n' > "$FIXTURE/manifest.conf"
 check '/dev/ttyACM0|burger|1.2.0' bash "$PROBE" --not-pinned
 check '/dev/ttyACM0|burger|2.0.0' env BOOTSTRAP_VERSION=2.0.0 bash "$PROBE" --not-pinned
 BOOTSTRAP_VERSION=../escape reject_config --not-pinned

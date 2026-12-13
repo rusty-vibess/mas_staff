@@ -6,7 +6,8 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/turtlebot3" "$work/bin"
 cd "$work/turtlebot3"
-printf 'PACKAGE_VERSION=1.3.0\nBRINGUP_VERSION=1.2.0\n' > .env
+printf 'PACKAGE_VERSION=1.3.0\nBRINGUP_VERSION=1.2.0\n' > manifest.conf
+printf 'PACKAGE_VERSION=0.0.1\nBRINGUP_VERSION=0.0.1\n' > .env
 export PATH="$work/bin:$PATH" LOG="$work/log" LOADED="$work/loaded"
 cat > "$work/bin/curl" <<'MOCK'
 #!/usr/bin/env bash

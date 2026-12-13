@@ -3,4 +3,4 @@
 build tb-humble tb-jazzy shell-humble shell-jazzy: bundle-utils
 
 bundle-utils:
-	@export MODULE="$${PWD##*/}"; cd .. && bash scripts/pkg_export.sh --refresh-utils
+	@export MODULE="$${PWD##*/}"; cd .. && python3 -m pkg.export --refresh-utils

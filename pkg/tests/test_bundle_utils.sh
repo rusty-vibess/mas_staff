@@ -5,15 +5,20 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 repo="$work/source checkout"
-mkdir -p "$repo/scripts" "$repo/turtlebot3/bringup/scripts" "$repo/utils/second" "$work/bin" "$work/standalone"
+mkdir -p "$repo/turtlebot3/bringup/scripts" "$repo/utils/second" "$work/bin" "$work/standalone"
 cd "$repo"
-cp "$root"/scripts/{pkg_export.sh,bundle_utils.py} scripts/
+cp -R "$root/pkg" .
 cp "$root/Makefile" .
 cp "$root/turtlebot3/Makefile" turtlebot3/
 cp -R "$root/turtlebot3/make" turtlebot3/
 cp -R "$root/utils/RMW_zenoh" utils/
-printf 'PACKAGE_VERSION=1.2.3\nPACKAGE_UTILS="RMW_zenoh, second"\n' > turtlebot3/.env
-printf 'PACKAGE_VERSION=2.0.1\n' > utils/second/.env.example
+printf 'PACKAGE_NAME=RMW_zenoh\nPACKAGE_VERSION=1.0.0\n' > utils/RMW_zenoh/manifest.conf
+declare_utils() {
+  printf 'PACKAGE_NAME=turtlebot3\nPACKAGE_VERSION=1.2.3\nPACKAGE_UTILS="%s"\nBOOTSTRAP_VERSION=1.0.3\nBRINGUP_VERSION=1.4.0\n' "$1" > turtlebot3/manifest.conf
+}
+declare_utils 'RMW_zenoh, second'
+printf 'PACKAGE_NAME=second\nPACKAGE_VERSION=2.0.1\n' > utils/second/manifest.conf
+touch turtlebot3/.env utils/second/.env.example
 echo private > utils/second/.env
 echo original > utils/second/content
 echo stale > utils/second/old
@@ -57,18 +62,18 @@ make -C "$pkg" tb-humble
 # a broken declaration must preserve the last usable copy and archive
 cp "$archive" "$work/saved.tar.gz"
 for declaration in 'RMW_zenoh, missing' '../second' 'RMW_zenoh,,second'; do
-  printf 'PACKAGE_VERSION=1.2.3\nPACKAGE_UTILS="%s"\n' "$declaration" > turtlebot3/.env
+  declare_utils "$declaration"
   if make -C turtlebot3 bundle-utils || make pkg MODULE=turtlebot3; then exit 1; fi
   cmp "$archive" "$work/saved.tar.gz"
   grep -Fxq updated turtlebot3/utils/second/content
 done
 
-printf 'PACKAGE_VERSION=1.2.3\nPACKAGE_UTILS=""\n' > turtlebot3/.env
+declare_utils ''
 make -C turtlebot3 bundle-utils
 [[ -d turtlebot3/utils && ! -e turtlebot3/utils/RMW_zenoh && ! -e turtlebot3/utils/second ]]
 mkdir -p unrelated/utils
-echo PACKAGE_VERSION=1.0.0 > unrelated/.env
+printf 'PACKAGE_NAME=unrelated\nPACKAGE_VERSION=1.0.0\n' > unrelated/manifest.conf
 touch unrelated/utils/owned
-if MODULE=unrelated bash scripts/pkg_export.sh --refresh-utils; then exit 1; fi
+if MODULE=unrelated python3 -m pkg.export --refresh-utils; then exit 1; fi
 [[ -f unrelated/utils/owned ]]
 echo 'Checkout refresh and standalone utility bundle checks passed.'
