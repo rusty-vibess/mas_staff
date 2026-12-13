@@ -1,5 +1,18 @@
 # Changelog
 
+## `turtlebot3 v1.5.0`
+
+- Bundle RMW_zenoh 1.1.0 with bringup 1.4.0 and bootstrap 1.0.3.
+- Move package versions into `manifest.conf` and publish available releases in `releases.json`.
+- Show available updates in Make. Use `make update` for one module or `make update-all` for the package and its utilities.
+- Preserve local `.env` settings and keep a backup when updating. Automatic updates are opt-in with `AUTO_UPDATE=true`.
+- Install 1.5.0 manually on [robots running 1.4.0](README.md#moving-from-turtlebot-140) to enable future updates.
+
+## `RMW_zenoh v1.1.0`
+
+- Update the router independently with `make update MODULE=RMW_zenoh` from a standalone or bundled installation.
+- Keep workstation settings in `.env` and record the utility version in `manifest.conf`.
+
 ## `turtlebot3 v1.3.0`
 
 - Ship bringup 1.3.0 with H.264 camera streaming and bootstrap 1.0.2.
