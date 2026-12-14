@@ -45,11 +45,13 @@ The stable download URL is `releases/download/turtlebot3-latest/turtlebot3-lates
 
 The first complete stable TurtleBot release using manifests initialises [releases.json](https://github.com/rusty-vibess/mas_staff/releases/download/turtlebot3-latest/releases.json). Each entry identifies the highest available stable version, its versioned archive URL and SHA-256 digest. Versioned releases also attach `util-<NAME>-<VERSION>.tar.gz` for each utility. Publishing a stable utility release can advance its catalogue entry independently.
 
-For example, to download and extract the latest TurtleBot3 package directly onto the robot, connect to it over SSH and run:
+To download and extract the TurtleBot3 package directly onto the robot, connect to it over SSH and run. Set `VERSION` to `latest` or a specific release version (e.g. `v1.5.1`).
 
 ```bash
-curl -fL https://github.com/rusty-vibess/mas_staff/releases/download/turtlebot3-latest/turtlebot3-latest.tar.gz -o turtlebot3-latest.tar.gz
-tar -xzf turtlebot3-latest.tar.gz
+VERSION=latest
+
+curl -fLO "https://github.com/rusty-vibess/mas_staff/releases/download/turtlebot3-${VERSION}/turtlebot3-${VERSION}.tar.gz" &&
+tar -xzf "turtlebot3-${VERSION}.tar.gz" &&
 cd turtlebot3
 ```
 
