@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 from pkg.export import export
 from pkg.manifest import read_manifest
-from pkg.update.install import install, unpack
+from pkg.update.install import install, rollback, unpack
 
 
 REPO = Path(__file__).resolve().parents[2]
@@ -137,6 +137,10 @@ class Updates(unittest.TestCase):
         self.assertEqual(read_manifest(self.root).version, "1.0.10")
         self.assertFalse((self.root / ".env").exists())
         self.assertFalse((self.root / "pkg/export.py").exists())
+        self.make("rollback", OFFLINE="1")
+        self.assertEqual(read_manifest(self.root).version, "1.0.1")
+        self.assertIn("AUTO_UPDATE=false", (self.root / ".env").read_text())
+        self.assertIn("ZENOH_PORT=7447", (self.root / ".env").read_text())
 
     def test_running_recipe_locks_bundle(self):
         makefile = self.root / "Makefile"
@@ -148,6 +152,7 @@ class Updates(unittest.TestCase):
         (self.root / ".git").mkdir()
         self.assertNotIn("Updates available", self.make("probe", AUTO_UPDATE="true"))
         self.make("update-all", success=False)
+        self.assertIn("standalone", self.make("rollback", success=False))
         self.assertEqual(read_manifest(self.root).version, "1.4.0")
 
     def test_update_all(self):
@@ -211,6 +216,7 @@ class Updates(unittest.TestCase):
             fcntl.flock(descriptor, fcntl.LOCK_SH)
             self.assertIn("busy", self.make("update-all", success=False))
             self.assertIn("busy", self.make("-C", str(self.child), "update-all", success=False))
+            self.assertIn("busy", self.make("rollback", success=False))
         finally:
             os.close(descriptor)
 
@@ -219,7 +225,90 @@ class Updates(unittest.TestCase):
         self.assertIn("SHA-256 mismatch", self.make("update-all", success=False))
         self.assertTrue((self.root / "obsolete").exists())
 
-    def test_rollback(self):
+    def test_manual_rollback(self):
+        config = self.root / ".env"
+        with config.open("a") as settings:
+            settings.write('export AUTO_UPDATE="true"\n')
+
+        inode = self.root.stat().st_ino
+        self.make("update-all")
+        backup = self.root.parent / ".turtlebot3.previous"
+        (self.root / "failed").touch()
+        self.make("rollback", "help", success=False)
+        self.assertIn("1.4.0", self.make("rollback", OFFLINE="1"))
+        self.assertEqual(self.root.stat().st_ino, inode)
+        self.assertTrue((self.root / "obsolete").exists())
+        self.assertFalse((self.root / "failed").exists())
+        self.assertFalse(backup.exists())
+        self.assertEqual(read_manifest(self.child).version, "1.0.0")
+        self.assertIn("ROBOT_NAME=tb_111\n# local\nEXTRA=value", config.read_text())
+        self.assertIn("AUTO_UPDATE=false", config.read_text())
+        self.assertIn("Old recipe", self.make("probe"))
+        self.assertIn("No backup", self.make("rollback", success=False))
+        self.make("update-all")
+        self.assertEqual(read_manifest(backup).version, "1.4.0")
+
+    def test_bundled_rollback(self):
+        with (self.root / ".env").open("a") as settings:
+            settings.write("AUTO_UPDATE=true\n")
+
+        self.make("update", "MODULE=RMW_zenoh")
+        self.make("rollback", "MODULE=RMW_zenoh", OFFLINE="1")
+        self.assertIn("AUTO_UPDATE=false", (self.child / ".env").read_text())
+        self.assertIn("ZENOH_TARGETS=192.168.0.111", (self.child / ".env").read_text())
+        self.assertIn("Old recipe", self.make("probe"))
+        self.assertEqual(read_manifest(self.child).version, "1.0.0")
+
+    def test_rollback_failure_preserves_both_installs(self):
+        self.make("update", "MODULE=RMW_zenoh")
+        backup = self.child.parent / ".RMW_zenoh.previous"
+        configs = {path / ".env": (path / ".env").read_bytes() for path in (self.root, self.child, backup)}
+        replace = Path.replace
+
+        def fail_parent(path, target):
+            if target == self.root / ".env":
+                raise OSError("read-only")
+
+            return replace(path, target)
+
+        with patch.object(Path, "replace", fail_parent), self.assertRaisesRegex(OSError, "read-only"):
+            rollback(self.child)
+
+        for path, contents in configs.items():
+            self.assertEqual(path.read_bytes(), contents)
+
+        self.assertEqual(read_manifest(self.child).version, "1.0.10")
+        self.assertEqual(read_manifest(backup).version, "1.0.0")
+        self.make("-C", str(self.child), "rollback")
+
+    def test_invalid_backup(self):
+        self.make("update-all")
+        backup = self.root.parent / ".turtlebot3.previous"
+        (backup / "utils/RMW_zenoh/Makefile").rename(backup / "missing")
+        self.assertIn("incomplete package", self.make("rollback", success=False))
+        self.assertEqual(read_manifest(self.root).version, "1.4.1")
+        self.assertTrue((backup / "obsolete").exists())
+
+    def test_interrupted_restore(self):
+        self.make("update-all")
+        backup = self.root.parent / ".turtlebot3.previous"
+        settings = (backup / ".env").read_bytes()
+        rename = Path.rename
+
+        def interrupted(path, destination):
+            if path == backup / "manifest.conf":
+                raise KeyboardInterrupt
+
+            return rename(path, destination)
+
+        with patch.object(Path, "rename", interrupted), self.assertRaises(KeyboardInterrupt):
+            rollback(self.root)
+
+        self.assertEqual(read_manifest(self.root).version, "1.4.1")
+        self.assertEqual((backup / ".env").read_bytes(), settings)
+        self.make("rollback")
+
+    def test_failed_install(self):
         archive = self.publish(ROBOT, "1.4.2")
         rename = Path.rename
 

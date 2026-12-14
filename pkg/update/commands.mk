@@ -3,7 +3,7 @@ export MODULE
 export DISPLAY_GOALS := $(or $(MAKECMDGOALS),help)
 export MAKE
 
-.PHONY: check-update update update-all
+.PHONY: check-update update update-all rollback
 
 ##@ Package updates
 check-update: mast-head ## Check for available releases.
@@ -15,7 +15,10 @@ update: mast-head ## Choose an update or specify MODULE=<name>.
 update-all: mast-head ## Update the package and its utilities.
 	@python3 -m pkg.update $@
 
-ifneq ($(filter check-update update update-all,$(DISPLAY_GOALS)),)
+rollback: mast-head ## Restore the last backup and disable automatic updates.
+	@python3 -m pkg.update $@
+
+ifneq ($(filter check-update update update-all rollback,$(DISPLAY_GOALS)),)
 ifneq ($(words $(DISPLAY_GOALS)),1)
 $(error Run package updates separately from other commands)
 endif

@@ -7,6 +7,7 @@ import re
 import shutil
 import tarfile
 import tempfile
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -18,12 +19,16 @@ class ManualUpdateRequired(Exception):
     """An unattended update would require a decision from the operator."""
 
 
+def bundle_root(root: Path) -> Path:
+    if root.parent.name == "utils" and (root.parent.parent / "manifest.conf").is_file():
+        return root.parent.parent
+
+    return root
+
+
 def lock(root: Path, exclusive: bool) -> int:
     # a bundled utility and its parent must share the same lock
-    if root.parent.name == "utils" and (root.parent.parent / "manifest.conf").is_file():
-        root = root.parent.parent
-
-    descriptor = os.open(root, os.O_RDONLY)
+    descriptor = os.open(bundle_root(root), os.O_RDONLY)
     try:
         mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
         fcntl.flock(descriptor, mode | fcntl.LOCK_NB)
@@ -91,6 +96,39 @@ def unpack(archive: Path, destination: Path, name: str) -> Path:
 ASSIGNMENT = re.compile(r"\s*(?:export\s+)?([a-zA-Z_][a-zA-Z_0-9]*)\s*=")
 
 
+@contextmanager
+def disable_automatic(root: Path):
+    config = root / ".env"
+    source = config if config.exists() else root / ".env.example"
+    if config.is_symlink() or source.is_symlink() or not source.is_file():
+        raise ValueError(f"Expected a regular configuration file: {source}")
+
+    settings = ["AUTO_UPDATE=false\n"]
+    for line in source.read_text().splitlines(keepends=True):
+        match = ASSIGNMENT.match(line)
+        if not match or match[1] != "AUTO_UPDATE":
+            settings.append(line)
+
+    with tempfile.TemporaryDirectory(dir=root.parent) as work:
+        original = Path(work) / "original"
+        if source == config:
+            shutil.copy2(config, original)
+
+        staged = Path(work) / ".env"
+        staged.write_text("".join(settings))
+        shutil.copymode(source, staged)
+        staged.replace(config)
+        try:
+            yield
+        except (OSError, ValueError, KeyboardInterrupt):
+            if original.exists():
+                original.replace(config)
+            else:
+                config.rename(staged)
+
+            raise
+
+
 def preserve_settings(current: Path, incoming: Path) -> None:
     config = current / ".env"
     if config.is_symlink():
@@ -120,6 +158,31 @@ def snapshot(root: Path, name: str) -> Manifest:
         raise ValueError(f"Invalid or incomplete package for {name}")
 
     return manifest
+
+
+def rollback(root: Path) -> None:
+    current = read_manifest(root)
+    backup = root.with_name(f".{root.name}.previous")
+    if backup.is_symlink() or not backup.is_dir():
+        raise ValueError(f"No backup available for {current.name} at {backup}")
+
+    if any(path.is_symlink() for path in backup.rglob("*")):
+        raise ValueError(f"Invalid backup directory: {backup}")
+
+    restored = snapshot(backup, current.name)
+    for name in restored.utilities:
+        snapshot(backup / "utils" / name, name)
+
+    # the parent updater could immediately reinstall a rolled-back utility
+    parent = bundle_root(root)
+    bundled = parent != root and current.name in read_manifest(parent).utilities
+    with tempfile.TemporaryDirectory(dir=root.parent) as work:
+        with disable_automatic(backup), (disable_automatic(parent) if bundled else nullcontext()):
+            replace_contents(root, backup, Path(work) / "failed")
+
+        backup.rmdir()
+
+    print(f"Restored {restored.name} {restored.version}. Automatic updates disabled.")
 
 
 def prepare(root: Path, incoming: Path, current: Manifest, candidate: Manifest) -> None:
