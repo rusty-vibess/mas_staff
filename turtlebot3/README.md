@@ -58,11 +58,19 @@ Run `make check-update` to refresh the release catalogue. Ordinary commands cach
 
 Stop bringup and close package shells before updating. Use `make update` to choose a module, `make update MODULE=RMW_zenoh` for a specific utility, or `make update-all` to update the package and then check its new utility bundle. A package update installs the complete bundled snapshot. Confirm any utility downgrade explicitly.
 
-Updates preserve existing `.env` values and add new defaults. Other local edits are replaced. The updater keeps the last installation in `../.turtlebot3.previous/`. To restore it manually, stop package commands, move the current directory aside and rename the backup to `turtlebot3`.
+Updates preserve existing `.env` values and add new defaults. Other local edits are replaced. The updater keeps the last installation in `../.turtlebot3.previous/`.
 
 New standalone installations apply eligible updates before ordinary Make commands. Set `AUTO_UPDATE=false` in `.env` to receive notices only. Upgrades keep your existing setting.
 
 A change to the expected bootstrap version requires a manual update. Run `make check` afterwards to verify the host dependencies and OpenCR record.
+
+### Rollback
+
+Stop bringup and close package shells. Run `make rollback` to restore the previous package, its bundled utilities and their saved settings offline. This discards the current installation, including edits made since the update. The backup is consumed. The next update creates a new one.
+
+Use `make rollback MODULE=RMW_zenoh` to undo an independent utility update. Rollback sets `AUTO_UPDATE=false` in the restored package and, for a bundled utility, in the parent package too.
+
+Rollback leaves host dependencies and OpenCR firmware unchanged. Run `make check` if the bootstrap version changed. If Make cannot start, move the broken directory aside, rename `../.turtlebot3.previous/` to `turtlebot3` and set `AUTO_UPDATE=false` in its `.env`.
 
 ## Configuration
 

@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 from ..catalogue import Catalogue, newer, read_catalogue
 from ..manifest import Manifest, read_manifest
-from .install import ASSIGNMENT, ManualUpdateRequired, install, lock
+from .install import ASSIGNMENT, ManualUpdateRequired, install, lock, rollback
 
 
 CATALOGUE_URL = "https://github.com/rusty-vibess/mas_staff/releases/download/turtlebot3-latest/releases.json"
@@ -133,12 +133,20 @@ def automatic(root: Path) -> bool:
 
 def main(action: str) -> None:
     root = Path.cwd()
-    descriptor = lock(root, exclusive=action in ("update", "update-all"))
+    descriptor = lock(root, exclusive=action in ("update", "update-all", "rollback"))
     if any((directory / ".git").exists() for directory in (root, *root.parents)):
         if action == "run":
             run_make(descriptor)
 
         raise ValueError("Updates are only available in standalone installations")
+
+    if action == "rollback":
+        if os.environ.get("MODULE"):
+            root = select(discover(root))
+
+        rollback(root)
+
+        return
 
     try:
         catalogue = available(refresh=action != "run")

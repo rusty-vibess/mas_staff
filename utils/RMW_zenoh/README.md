@@ -14,6 +14,8 @@ Stop the router before running `make check-update` and `make update MODULE=RMW_z
 
 Set `AUTO_UPDATE=true` in `.env` to apply eligible updates automatically. The default is `false`. For bundled copies, the parent package also supports `make update-all`.
 
+Stop the router and run `make rollback` to restore the last backup offline. This discards the current installation, consumes the backup and sets `AUTO_UPDATE=false`. For an independently updated bundled router, `make rollback MODULE=RMW_zenoh` from the parent package also disables automatic updates in the parent.
+
 ## Dev notes
 
 - **Routing.** Each Pi starts a router before its drivers. The workstation router connects to the Pi addresses in `ZENOH_TARGETS` on `ZENOH_PORT`. ROS nodes on each machine connect to their local router as peers.
