@@ -20,7 +20,7 @@ ifneq ($(words $(DISPLAY_GOALS)),1)
 $(error Run package updates separately from other commands)
 endif
 else ifndef PKG_INNER
-ifneq ($(filter-out mast-head use-camera use-opencr,$(DISPLAY_GOALS)),)
+ifneq ($(filter-out help mast-head use-camera use-opencr,$(DISPLAY_GOALS)),)
 # let a fresh make read the recipes after the updater has finished
 PKG_DISPATCH := 1
 .PHONY: pkg-dispatch $(DISPLAY_GOALS)

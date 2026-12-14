@@ -1,5 +1,10 @@
 # Changelog
 
+## `turtlebot3 v1.5.1`
+
+- Enable automatic updates on new standalone installations. Set `AUTO_UPDATE=false` in `.env` to opt out. Upgrades preserve existing settings.
+- Show the installed version and auto-update setting with `make` or `make help` without checking for updates.
+
 ## `turtlebot3 v1.5.0`
 
 - Bundle RMW_zenoh 1.1.0 with bringup 1.4.0 and bootstrap 1.0.3.

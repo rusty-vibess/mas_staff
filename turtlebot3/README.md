@@ -52,13 +52,17 @@ For a new robot, bootstrap it once, log out and back in to activate Docker group
 
 ## Standalone updates
 
+Run `make` or `make help` to see the installed version and auto-update setting without checking for or installing updates.
+
 Run `make check-update` to refresh the release catalogue. Ordinary commands cache checks for five minutes and continue when the catalogue is unreachable. A notice shows the installed and available versions.
 
 Stop bringup and close package shells before updating. Use `make update` to choose a module, `make update MODULE=RMW_zenoh` for a specific utility, or `make update-all` to update the package and then check its new utility bundle. A package update installs the complete bundled snapshot. Confirm any utility downgrade explicitly.
 
 Updates preserve existing `.env` values and add new defaults. Other local edits are replaced. The updater keeps the last installation in `../.turtlebot3.previous/`. To restore it manually, stop package commands, move the current directory aside and rename the backup to `turtlebot3`.
 
-Set `AUTO_UPDATE=true` to apply eligible updates before normal Make commands. A change to the expected bootstrap version requires a manual update. Run `make check` afterwards to verify the host dependencies and OpenCR record.
+New standalone installations apply eligible updates before ordinary Make commands. Set `AUTO_UPDATE=false` in `.env` to receive notices only. Upgrades keep your existing setting.
+
+A change to the expected bootstrap version requires a manual update. Run `make check` afterwards to verify the host dependencies and OpenCR record.
 
 ## Configuration
 
@@ -66,7 +70,7 @@ The package root `.env` contains the robot settings. Check it before running any
 
 | Setting | Meaning |
 | --- | --- |
-| `AUTO_UPDATE` | Automatically install eligible releases. Defaults to `false`. |
+| `AUTO_UPDATE` | Automatically install eligible releases. Defaults to `true`. |
 | `OPENCR_MODEL`, `OPENCR_PORT` | Burger/Waffle firmware selection and OpenCR serial device. |
 | `ROS_DOMAIN_ID` | ROS 2 domain; must agree with the remote. |
 | `ROBOT_NAME` | ROS namespace, defaulting to `tb_NO_NAME` (without a leading `/`); give each robot a unique name. |
