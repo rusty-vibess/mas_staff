@@ -147,7 +147,7 @@ class Updates(unittest.TestCase):
         settings = (self.root / ".env").read_text()
         self.assertIn("ROBOT_NAME=tb_111\n# local\nEXTRA=value", settings)
         self.assertEqual(settings.count("ROBOT_NAME="), 1)
-        self.assertIn("AUTO_UPDATE=false", settings)
+        self.assertIn("AUTO_UPDATE=true", settings)
         self.assertIn("ZENOH_TARGETS=192.168.0.111", (self.child / ".env").read_text())
         self.assertIn("ZENOH_PORT=7447", (self.child / ".env").read_text())
         self.assertIn("No updates available", self.make("check-update"))
@@ -164,13 +164,22 @@ class Updates(unittest.TestCase):
         self.assertEqual(read_manifest(self.child).version, "1.0.1")
 
     def test_automatic(self):
-        with (self.root / ".env").open("a") as config:
-            config.write("AUTO_UPDATE=true\n")
-
+        shutil.copy2(ROBOT / ".env", self.root)
         output = self.make("help")
+        self.assertIn("TurtleBot setup v1.4.1", output)
+        self.assertIn("Auto-update: enabled", output)
         self.assertEqual(output.count("New recipe"), 1)
         self.assertNotIn("Fresh baseline", output)
         self.assertEqual(read_manifest(self.child).version, "1.0.10")
+
+    def test_auto_update_opt_out(self):
+        (self.root / ".env").write_text("AUTO_UPDATE=false\n")
+        output = self.make("help")
+        self.assertIn("TurtleBot setup v1.4.0", output)
+        self.assertIn("Auto-update: disabled", output)
+        self.assertIn("Auto-update: enabled", self.make("help", AUTO_UPDATE="true"))
+        self.assertEqual(read_manifest(self.root).version, "1.4.1")
+        self.assertIn("Auto-update: disabled", self.make("help"))
 
     def test_bootstrap_change(self):
         manifest = ROBOT / "manifest.conf"

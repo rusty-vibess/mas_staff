@@ -14,13 +14,16 @@ DISPLAY_GOALS := $(if $(MAKECMDGOALS),$(MAKECMDGOALS),help)
 
 ifndef PKG_INNER
 mast-head:
+ifneq ($(DISPLAY_GOALS),help)
 	@printf "$(COLOUR_CYAN)==>$(COLOUR_RESET) TurtleBot setup\n"
 	@printf "$(COLOUR_CYAN)==>$(COLOUR_RESET) Command: $(COLOUR_YELLOW)$(DISPLAY_GOALS)$(COLOUR_RESET)\n"
+endif
 endif
 
 ifndef PKG_DISPATCH
 ##@ Main commands
 help: mast-head ## Show available commands.
+	@PYTHONPATH=$(if $(wildcard pkg),.,..) python3 make/help.py
 	@printf "\nUsage: $(COLOUR_YELLOW)make <command>$(COLOUR_RESET)\n"
 	@printf "Fresh baseline: make bootstrap BOOTSTRAP_ARGS=--not-pinned\n"
 	@awk '\
