@@ -1,4 +1,4 @@
-"""Show the installed version after any automatic update."""
+"""Show the installed version and local auto-update setting."""
 
 from pathlib import Path
 

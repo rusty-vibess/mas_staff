@@ -3,7 +3,7 @@
 ## `turtlebot3 v1.5.1`
 
 - Enable automatic updates on new standalone installations. Set `AUTO_UPDATE=false` in `.env` to opt out. Upgrades preserve existing settings.
-- Show the installed package version and auto-update setting in `make help`.
+- Show the installed version and auto-update setting with `make` or `make help` without checking for updates.
 
 ## `turtlebot3 v1.5.0`
 

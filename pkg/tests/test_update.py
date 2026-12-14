@@ -71,13 +71,15 @@ class Updates(unittest.TestCase):
             'BOOTSTRAP_VERSION=1.0.3\nBRINGUP_VERSION=1.4.0\n')
         (UTILITY / "manifest.conf").write_text("PACKAGE_NAME=RMW_zenoh\nPACKAGE_VERSION=1.0.0\n")
         shutil.copytree(REPO / ROBOT / "make", ROBOT / "make")
+        makefile = ROBOT / "Makefile"
+        makefile.write_text(makefile.read_text().replace(
+            "##@ Main commands", "##@ Main commands\nprobe: mast-head\n\t@echo Old recipe\n"))
         initial = export(ROBOT, self.releases)
         unpack(initial, self.root.parent, ROBOT.name)
         (self.root / ".env").write_text("ROBOT_NAME=tb_111\n# local\nEXTRA=value\n")
         (self.child / ".env").write_text("ZENOH_TARGETS=192.168.0.111\n")
         (self.root / "obsolete").touch()
-        makefile = ROBOT / "Makefile"
-        makefile.write_text(makefile.read_text().replace("Fresh baseline", "New recipe"))
+        makefile.write_text(makefile.read_text().replace("Old recipe", "New recipe"))
         self.publish(UTILITY, "1.0.1")
         self.publish(ROBOT, "1.4.1")
         self.publish(UTILITY, "1.0.10")
@@ -100,19 +102,31 @@ class Updates(unittest.TestCase):
 
         return result.stdout
 
+    def test_help_skips_updates(self):
+        for root in (self.root, self.child):
+            for goals in ((), ("help",)):
+                with self.subTest(package=root.name, goals=goals):
+                    output = self.make("-C", str(root), *goals, AUTO_UPDATE="true")
+                    self.assertIn("Usage:", output)
+                    self.assertNotIn("Updates available", output)
+                    self.assertFalse(Path("mas_staff/releases.json").exists())
+
+        self.assertEqual(read_manifest(self.root).version, "1.4.0")
+        self.assertEqual(read_manifest(self.child).version, "1.0.0")
+
     def test_notice_cache_and_offline(self):
-        self.assertIn("Fresh baseline", self.make(OFFLINE="1"))
-        output = self.make("help")
+        self.assertIn("Old recipe", self.make("probe", OFFLINE="1"))
+        output = self.make("probe")
         self.assertIn("\033[33m!!!\033[0m Updates available", output)
         self.assertIn("\033[36m→\033[0m \033[33m1.0.10\033[0m", output)
         rows = [line for line in re.sub(r"\033\[\d+m", "", output).splitlines() if "→" in line]
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0].index("→"), rows[1].index("→"))
-        self.assertIn("Updates available", self.make("help", OFFLINE="1"))
-        self.assertIn("Fresh baseline", self.make("help", AUTO_UPDATE="true", OFFLINE="1"))
+        self.assertIn("Updates available", self.make("probe", OFFLINE="1"))
+        self.assertIn("Old recipe", self.make("probe", AUTO_UPDATE="true", OFFLINE="1"))
         self.assertIn("offline", self.make("check-update", OFFLINE="1", success=False))
         os.utime(Path("mas_staff/releases.json"), (0, 0))
-        self.assertNotIn("Updates available", self.make("help", OFFLINE="1"))
+        self.assertNotIn("Updates available", self.make("probe", OFFLINE="1"))
         self.assertEqual(read_manifest(self.root).version, "1.4.0")
 
     def test_standalone_utility(self):
@@ -127,12 +141,12 @@ class Updates(unittest.TestCase):
     def test_running_recipe_locks_bundle(self):
         makefile = self.root / "Makefile"
         makefile.write_text(makefile.read_text().replace(
-            "##@ Main commands", "probe: mast-head\n\t@python3 -m pkg.update update-all"))
+            "@echo Old recipe", "@python3 -m pkg.update update-all"))
         self.assertIn("busy", self.make("probe", success=False))
 
     def test_checkout_bypass(self):
         (self.root / ".git").mkdir()
-        self.assertNotIn("Updates available", self.make("help", AUTO_UPDATE="true"))
+        self.assertNotIn("Updates available", self.make("probe", AUTO_UPDATE="true"))
         self.make("update-all", success=False)
         self.assertEqual(read_manifest(self.root).version, "1.4.0")
 
@@ -159,25 +173,28 @@ class Updates(unittest.TestCase):
         output = self.make("update", answer="1\nn\n", success=False)
         self.assertIn("Downgrade RMW_zenoh", output)
         self.assertEqual(read_manifest(self.child).version, "1.0.10")
-        self.assertIn("Manual update required", self.make("help", AUTO_UPDATE="true"))
+        self.assertIn("Manual update required", self.make("probe", AUTO_UPDATE="true"))
         self.make("update", answer="1\ny\n")
         self.assertEqual(read_manifest(self.child).version, "1.0.1")
 
     def test_automatic(self):
         shutil.copy2(ROBOT / ".env", self.root)
+        output = self.make("probe")
+        self.assertEqual(output.count("New recipe"), 1)
+        self.assertNotIn("Old recipe", output)
+        self.assertEqual(read_manifest(self.child).version, "1.0.10")
         output = self.make("help")
         self.assertIn("TurtleBot setup v1.4.1", output)
         self.assertIn("Auto-update: enabled", output)
-        self.assertEqual(output.count("New recipe"), 1)
-        self.assertNotIn("Fresh baseline", output)
-        self.assertEqual(read_manifest(self.child).version, "1.0.10")
 
     def test_auto_update_opt_out(self):
         (self.root / ".env").write_text("AUTO_UPDATE=false\n")
+        self.assertIn("Old recipe", self.make("probe"))
         output = self.make("help")
         self.assertIn("TurtleBot setup v1.4.0", output)
         self.assertIn("Auto-update: disabled", output)
         self.assertIn("Auto-update: enabled", self.make("help", AUTO_UPDATE="true"))
+        self.assertIn("New recipe", self.make("probe", AUTO_UPDATE="true"))
         self.assertEqual(read_manifest(self.root).version, "1.4.1")
         self.assertIn("Auto-update: disabled", self.make("help"))
 
@@ -185,7 +202,7 @@ class Updates(unittest.TestCase):
         manifest = ROBOT / "manifest.conf"
         manifest.write_text(manifest.read_text().replace("BOOTSTRAP_VERSION=1.0.3", "BOOTSTRAP_VERSION=2.0.0"))
         self.publish(ROBOT, "1.5.0")
-        self.assertIn("Manual update required", self.make("help", AUTO_UPDATE="true"))
+        self.assertIn("Manual update required", self.make("probe", AUTO_UPDATE="true"))
         self.assertEqual(read_manifest(self.root).version, "1.4.0")
 
     def test_busy_and_corrupt(self):
