@@ -15,11 +15,7 @@ cd turtlebot3
 Check `.env` before starting the drivers. The current package defaults are:
 
 ```bash
-# Package versions
-PACKAGE_VERSION=1.3.0
-PACKAGE_UTILS="RMW_zenoh"
-BOOTSTRAP_VERSION=1.0.3
-BRINGUP_VERSION=1.4.0
+AUTO_UPDATE=false
 
 # ROS 2: Runtime config
 ROS_DOMAIN_ID=30
@@ -48,7 +44,8 @@ MANAGED_GATEWAY=false
 
 The important relationships are:
 
-- **`BRINGUP_VERSION`** identifies the bringup image bundled with the package.
+- **`BRINGUP_VERSION`** in `manifest.conf` selects the expected bringup image.
+- **`AUTO_UPDATE`** controls [standalone updates](../README.md#standalone-updates). The default displays available updates.
 - **`ROS_DOMAIN_ID`** must match the controllers ROS 2 domain. Robots meant to communicate in the same ROS graph should use the same domain.
 - **`RMW_IMPLEMENTATION`** defaults to `rmw_zenoh_cpp`. Set it to `rmw_fastrtps_cpp` for Fast DDS. Use the same setting on the workstation.
 - **`ROBOT_NAME`** is the *full* robot namespace, defaulting to `tb_NO_NAME`. Give each robot a unique name. Use letters, digits and underscores, with a letter/underscore first; do not include a leading `/`.

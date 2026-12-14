@@ -51,16 +51,11 @@ make
 Open `turtlebot3/.env` and check the bootstrap settings:
 
 ```dotenv
-PACKAGE_VERSION=1.3.0
-BOOTSTRAP_VERSION=1.0.3
-BRINGUP_VERSION=1.3.0
 OPENCR_PORT=/dev/ttyACM0
 OPENCR_MODEL=burger
 ```
 
-- `PACKAGE_VERSION` identifies the overall package release.
-- `BOOTSTRAP_VERSION` selects the *host dependency and firmware snapshot*. It has its own version because the host setup can change independently of the ROS package.
-- `BRINGUP_VERSION` identifies the bringup image bundled with the package.
+- `manifest.conf` declares the installed package version, expected host dependency and firmware snapshot (`BOOTSTRAP_VERSION`) and Docker image version (`BRINGUP_VERSION`).
 - `OPENCR_MODEL` must be either `burger` or `waffle`, matching the actual robot.
 - `OPENCR_PORT` identifies the connected OpenCR board. `/dev/ttyACM0` is the default, not a guarantee for every Pi.
 
@@ -153,7 +148,7 @@ Use the bootstrap baseline shipped with the release when preparing lab robots.
 
 When intentionally creating a *new* dependency/firmware baseline:
 
-1. Choose a new `BOOTSTRAP_VERSION` in `.env` (for example `1.0.4`).
+1. Choose a new `BOOTSTRAP_VERSION` in `manifest.conf` (for example `1.0.4`).
 2. Adjust package definitions or the firmware reference in `bootstrap/etc/bootstrap-version.conf` as required.
 3. Install from the dependency definitions and resolve the firmware reference:
 

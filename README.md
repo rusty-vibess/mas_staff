@@ -14,11 +14,13 @@ Staff tooling for the UCL Real-World Multi-Agent Systems labs. The repository co
 ```text
 mas_staff/
 ├── README.md
-├── docs/
-│   ├── bootstrapping.md     # Prepare a new TurtleBot
-│   └── bringup.md          # Run and check the robot
+├── .github/release/        # Publish archives, images and the release catalogue
+├── pkg/                    # Package metadata, export and standalone updates
+├── utils/                  # Independently versioned utilities
 └── turtlebot3/
     ├── README.md           # Package overview and commands
+    ├── docs/               # Bootstrapping and bringup guides
+    ├── manifest.conf       # Package identity and expected component versions
     ├── .env                # Robot-specific configuration
     ├── Makefile            # Package commands
     ├── bootstrap/          # Host setup, firmware and version checks
@@ -31,15 +33,17 @@ mas_staff/
 
 This gives every robot a known package version and avoids deploying whatever happens to be under development.
 
-To create a package archive locally, run `make pkg MODULE=turtlebot3` from the repository root. `MODULE` names a top-level package directory whose `.env` defines `PACKAGE_VERSION`. The archive is written to `tmp/pkg-exports/`. For TurtleBot commands, enter the extracted `turtlebot3/` directory and run `make` to see the available targets.
+## Export and release
 
-For a utility, run `make pkg MODULE=utils/RMW_zenoh`. Every versioned release includes `util-<MODULE_NAME>-<VERSION>.tar.gz` for each directory under `utils/`, using `PACKAGE_VERSION` from its shipped `.env.example`.
+Use Python 3.10 or newer. Run `make pkg MODULE=turtlebot3` or `make pkg MODULE=utils/RMW_zenoh` from the repository root. The exporter writes archives to `tmp/pkg-exports/` and includes the standalone update commands in each package.
 
-To bundle utilities with a package, set `PACKAGE_UTILS="RMW_zenoh, another_util"` in the package's `.env`. Use a comma and a space between names. The exporter copies each whole utility from the checkout into the package's `utils/` directory using the same contents as its standalone archive. GitHub Releases use the same exporter.
+Set `PACKAGE_NAME` to the module directory name and `PACKAGE_VERSION` to its release version in `manifest.conf`. Set `PACKAGE_UTILS="RMW_zenoh, another_util"` to bundle utilities. The exporter assembles each utility from `utils/` with its manifest and `.env.example`, excluding local `.env` files. Bump the utility version when its contents change and the parent version when shipping a new bundle.
 
 To release TurtleBot3, merge the changes into main and publish a GitHub Release tagged `turtlebot3-v<PACKAGE_VERSION>` at that commit. Actions creates the package archive and attaches Jazzy and Humble ARM64 archives. Bump `BRINGUP_VERSION` for new image contents. A package that retains that version reuses the published image bytes.
 
 The stable download URL is `releases/download/turtlebot3-latest/turtlebot3-latest.tar.gz`. Its release page links to the newest stable package with all three assets. Prereleases also receive the three assets.
+
+The first complete stable TurtleBot release using manifests initialises [releases.json](https://github.com/rusty-vibess/mas_staff/releases/download/turtlebot3-latest/releases.json). Each entry identifies the highest available stable version, its versioned archive URL and SHA-256 digest. Versioned releases also attach `util-<NAME>-<VERSION>.tar.gz` for each utility. Publishing a stable utility release can advance its catalogue entry independently.
 
 For example, to download and extract the latest TurtleBot3 package directly onto the robot, connect to it over SSH and run:
 
@@ -49,8 +53,12 @@ tar -xzf turtlebot3-latest.tar.gz
 cd turtlebot3
 ```
 
+## Moving from TurtleBot 1.4.0
+
+Stop bringup and extract the first updater-enabled release into a fresh directory. Transfer your robot settings into the new `.env` and copy any utility settings to their corresponding `.env` files. Leave `PACKAGE_VERSION`, `PACKAGE_UTILS`, `BRINGUP_VERSION` and `BOOTSTRAP_VERSION` in the new manifest. Run `make check` and `make check-update` in the new directory. Keep the previous installation until bringup succeeds.
+
 ## Documentation
 
 - [TurtleBot package overview](turtlebot3/README.md) — structure, configuration and commands.
-- [Bootstrapping](docs/bootstrapping.md) — preparing a TurtleBot from a fresh SD card.
-- [Bringup](docs/bringup.md) — starting, checking and stopping a robot.
+- [Bootstrapping](turtlebot3/docs/bootstrapping.md) — preparing a TurtleBot from a fresh SD card.
+- [Bringup](turtlebot3/docs/bringup.md) — starting, checking and stopping a robot.
